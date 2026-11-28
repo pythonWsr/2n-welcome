@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {pose} from './journey.js';
-import {beamWeight} from './reveal-light.js';
+import {beamAngle,beamDirection,beamLength,beamOrigin} from './reveal-light.js';
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=(x,a,b)=>{const t=clamp((x-a)/(b-a));return t*t*(3-2*t);};
 export function fogVisibility(progress) {
@@ -41,11 +41,52 @@ export function dustData(mobile) {
 export function atmosphere(scene, mobile) {
   const {positions,sizes}=dustData(mobile);
   const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(positions,3));g.setAttribute('aSize',new T.BufferAttribute(sizes,1));
-  const illumination=new Float32Array(sizes.length),sample=new T.Vector3();
-  for(let i=0;i<sizes.length;i++)illumination[i]=beamWeight(sample.fromArray(positions,i*3));
-  g.setAttribute('aBeam',new T.BufferAttribute(illumination,1));
-  const dust=new T.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{uPixel:{value:Math.min(devicePixelRatio,1.5)}},vertexShader:`attribute float aSize; attribute float aBeam; uniform float uPixel; varying float fade; varying float brightness; void main(){vec4 p=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*p;gl_PointSize=clamp(aSize*165.*uPixel/max(1.,-p.z),1.35*uPixel,7.*uPixel);fade=smoothstep(.3,2.2,-p.z)*(1.-smoothstep(150.,320.,-p.z));brightness=mix(.30,.52,smoothstep(.7,1.5,aSize))+aBeam*.46;}`,fragmentShader:`varying float fade;varying float brightness;void main(){vec2 p=(gl_PointCoord-.5)*vec2(1.,1.15);float r=length(p);float a=(1.-smoothstep(.12,.5,r))*mix(.52,.85,brightness)*fade;gl_FragColor=vec4(vec3(brightness),a);}`});
-  scene.add(new T.Points(g,dust));
+  const dust=new T.ShaderMaterial({transparent:true,depthWrite:false,
+    uniforms:{uPixel:{value:Math.min(globalThis.devicePixelRatio??1,1.5)},uBeamOrigin:{value:beamOrigin},
+      uBeamDirection:{value:beamDirection},uBeamLength:{value:beamLength},
+      uBeamSlope:{value:Math.tan(beamAngle)},uBeamStrength:{value:0},uDustTime:{value:0},uDrift:{value:0}},
+    vertexShader:`attribute float aSize;
+      uniform float uPixel, uBeamSlope, uBeamLength, uBeamStrength;
+      uniform float uDustTime, uDrift;
+      uniform vec3 uBeamOrigin, uBeamDirection;
+      varying float fade, brightness, opacity, lit;
+      void main(){
+        vec3 dustPosition=position;
+        float seed=fract(sin(dot(position,vec3(.171,.243,.337)))*10943.37);
+        float phase=6.2831853*seed;
+        lit=0.;
+        if(uBeamStrength>0.){
+          vec3 delta=position-uBeamOrigin;
+          float axial=dot(delta,uBeamDirection);
+          vec3 offset=delta-uBeamDirection*axial;
+          float lateral=length(offset)/max(.5,axial*uBeamSlope);
+          lit=(1.-smoothstep(.55,1.,lateral))*smoothstep(5.,25.,axial)
+             *(1.-smoothstep(uBeamLength,uBeamLength+12.,axial))*uBeamStrength;
+          float nearMetal=smoothstep(.72,.94,axial/uBeamLength)*lit*uDrift;
+          vec3 around=cross(uBeamDirection,offset)/max(2.,length(offset));
+          float curl=.64+.3*sin(uDustTime*.66+phase);
+          dustPosition+=around*nearMetal*curl+vec3(0.,.15*sin(uDustTime*.53+phase),0.)*nearMetal;
+        }
+        vec4 p=modelViewMatrix*vec4(dustPosition,1.);
+        gl_Position=projectionMatrix*p;
+        gl_PointSize=clamp(aSize*165.*uPixel/max(1.,-p.z),1.35*uPixel,7.*uPixel);
+        fade=smoothstep(.3,2.2,-p.z)*(1.-smoothstep(150.,320.,-p.z));
+        brightness=mix(.30,.52,smoothstep(.7,1.5,aSize));
+        float nearCamera=smoothstep(8.,22.,-p.z)*(1.-smoothstep(48.,125.,-p.z));
+        float accent=smoothstep(.90,1.14,aSize);
+        float breathWeight=min(1.,nearCamera*(.16+.72*accent)+.70*lit)*uDrift;
+        // Nearby grains share some of their phase, with a small per-grain offset.
+        float breathPhase=dot(position,vec3(.031,.053,.027))+.95*seed;
+        float breath=.5+.5*sin(uDustTime*mix(1.65,2.18,seed)+breathPhase);
+        brightness=clamp(brightness+.29*lit+breathWeight*(-.11+.35*breath),.16,.84);
+        opacity=mix(mix(.52,.85,brightness),.27+.61*breath,breathWeight);
+      }`,fragmentShader:`varying float fade, brightness, opacity, lit;
+        void main(){vec2 p=(gl_PointCoord-.5)*vec2(1.,1.15);float r=length(p);
+          float a=(1.-smoothstep(.12,.5,r))*opacity*fade;
+          vec3 tint=mix(vec3(1.),vec3(.88,.95,1.04),min(1.,lit));
+          gl_FragColor=vec4(tint*brightness,a);
+        }`});
+  const points=new T.Points(g,dust);points.name='opening-atmosphere-dust';scene.add(points);
   scene.fog=new T.FogExp2(0x11151a,.004);
   // Several world-fixed banks create one long passage. Each fades before the
   // near plane instead of disappearing when the camera crosses its polygon.
@@ -58,12 +99,20 @@ export function atmosphere(scene, mobile) {
     mesh.position.set(x,y,z);mesh.userData.baseOpacity=base;scene.add(mesh);return mesh;
   });
   const focus=new T.Vector3(4,8,0);
-  return {update(camera,progress){
+  return {update(camera,progress,field,dt=0){
     // Regional updates may tint this shared fog. Start every frame from the
     // original Hero air before the world applies its current regional palette.
     scene.fog.color.set(0x11151a);
     const distance=camera.position.distanceTo(focus);
     scene.fog.density=fogDensity(distance,progress);
+    dust.uniforms.uBeamStrength.value=field?.strength??0;
+    const motion=dt>0&&field?1-smooth(progress,.82,1):0;
+    dust.uniforms.uDrift.value=motion;
+    if(motion>0)dust.uniforms.uDustTime.value+=dt;
+    if(field){
+      dust.uniforms.uBeamDirection.value=field.direction;
+      dust.uniforms.uBeamLength.value=field.length;
+    }
     for(const layer of layers){
       const signedDistance=layer.position.z-camera.position.z;
       layer.material.uniforms.uOpacity.value=fogLayerOpacity(signedDistance,layer.userData.baseOpacity,progress);

@@ -1,28 +1,36 @@
 import {sampleCourtyardView} from './people-courtyard.js';
 const tables=new WeakMap();
 const clamp=t=>Math.max(0,Math.min(1,t));
-// Reading budgets and travel share one invertible manual scroll coordinate.
+// Add a small, uniform cost per scroll unit, including nearly still shots.
+const scrollWeight=900;
 const smooth=u=>u*u*u*(10+u*(-15+6*u));
+const integratedSmoothstep=u=>u*u*u*(1-.5*u);
 const pending=new WeakMap();
 function builder(route){
  const finalMember=route.stations.findLastIndex(s=>s.kind==='member');
  const budget=index=>index===finalMember ? .55 : route.stations[index].kind==='ending' ? .22 : (route.stations[index].scrollRead??.45);
- const times=[0],distances=[0],aspect=route.viewport?route.viewport.width/route.viewport.height:414/896;
- const edges=[...new Set(route.windows.flatMap(w=>[w.readStart,w.readEnd]))].sort((a,b)=>a-b);
- let previous=sampleCourtyardView(route,0,aspect).position,distance=0,j=1,i=1;
+ const times=[0],distances=[0],travelDistances=[0],aspect=route.viewport?route.viewport.width/route.viewport.height:414/896;
+ const intervals=route.windows.flatMap((window,index)=>{
+  const density=budget(index)/route.stations[index].readSeconds;
+  const reading={lo:window.readStart,hi:window.readEnd,density,densityChange:0,transferBudget:0};
+  const next=route.windows[index+1];
+  if(!next)return [reading];
+  const lo=window.readEnd,hi=next.readStart;
+  return [reading,{lo,hi,density,densityChange:budget(index+1)/route.stations[index+1].readSeconds-density,transferBudget:.45}];
+ });
+ let previous=sampleCourtyardView(route,0,aspect).position,distance=0,travelDistance=0,j=0,i=1;
  return {step(){
-  if(j>=edges.length)return false;
-  const t=edges[j-1]+(edges[j]-edges[j-1])*(.5-.5*Math.cos(Math.PI*i/256)),p=sampleCourtyardView(route,t,aspect).position;
-  const prior=times.at(-1),dt=(t-prior)*route.seconds,lo=edges[j-1],hi=edges[j],mid=(lo+hi)/2;
-  const read=route.windows.find(w=>mid>=w.readStart-1e-10&&mid<=w.readEnd+1e-10),travel=Math.hypot(...p.map((v,k)=>v-previous[k]));
-  if(read){const s=route.stations[read.stationIndex];distance+=dt*budget(read.stationIndex)/s.readSeconds+travel/600;}
-  else{const before=route.windows.find(w=>Math.abs(w.readEnd-lo)<1e-8),after=route.windows.find(w=>Math.abs(w.readStart-hi)<1e-8);
-   const density=w=>{const s=route.stations[w.stationIndex];return budget(w.stationIndex)/s.readSeconds;};
-   distance+=dt*(density(before)+density(after))/2+.45*(smooth((t-lo)/(hi-lo))-smooth((prior-lo)/(hi-lo)))+travel/600;
-  }
-  times.push(t);distances.push(distance);previous=p;
-  if(++i>256){i=1;j++;}return j<edges.length;
- },finish(){const result={times,distances:distances.map(d=>d/distance)};tables.set(route,result);return result;}};
+  if(j>=intervals.length)return false;
+  const {lo,hi,density,densityChange,transferBudget}=intervals[j];
+  const u=.5-.5*Math.cos(Math.PI*i/256),v=.5-.5*Math.cos(Math.PI*(i-1)/256),t=i===256?hi:lo+(hi-lo)*u;
+  const p=sampleCourtyardView(route,t,aspect).position;
+  const travel=Math.hypot(...p.map((value,axis)=>value-previous[axis]));
+  const budgetUsed=density*(u-v)+densityChange*(integratedSmoothstep(u)-integratedSmoothstep(v));
+  distance+=(hi-lo)*route.seconds*budgetUsed+transferBudget*(smooth(u)-smooth(v))+travel/600;
+  travelDistance+=travel;
+  times.push(t);distances.push(distance);travelDistances.push(travelDistance);previous=p;
+  if(++i>256){i=1;j++;}return j<intervals.length;
+ },finish(){const normalized=distances.map(d=>d/distance);const result={times,distances:normalized,travelDistances:travelDistances.map((d,i)=>d+normalized[i]*scrollWeight)};tables.set(route,result);return result;}};
 }
 const idleScheduler={
  schedule(fn){return typeof requestIdleCallback==='function'?requestIdleCallback(fn):setTimeout(()=>fn({timeRemaining:()=>2}),16);},
@@ -53,9 +61,48 @@ function table(route){
  while(build.step()){}return build.finish();
 }
 function interpolate(value,from,to){
- value=clamp(value);let lo=0,hi=from.length-1;
+ let lo=0,hi=from.length-1;value=Math.max(from[lo],Math.min(from[hi],value));
  while(hi-lo>1){const m=(lo+hi)>>1;if(from[m]<=value)lo=m;else hi=m;}
  return to[lo]+(to[hi]-to[lo])*(value-from[lo])/(from[hi]-from[lo]);
 }
 export function peopleTimeToDistance(t,route){if(!route)return clamp(t);const {times,distances}=table(route);return interpolate(t,times,distances);}
 export function peopleDistanceToTime(t,route){if(!route)return clamp(t);const {times,distances}=table(route);return interpolate(t,distances,times);}
+
+// Extend the motion coordinate past either seam so the spring can carry its
+// velocity into and out of the courtyard. Within it, use the camera arc length.
+function convertMotion(value,from,to,edgeSlope){
+ if(value<0)return value*edgeSlope;
+ if(value>from.at(-1))return to.at(-1)+(value-from.at(-1))*edgeSlope;
+ return interpolate(value,from,to);
+}
+const response=19;
+const maxLead=30;
+export function createPeopleScrollMotion(){
+ let velocity=0;
+ return {
+  reset(){velocity=0;},
+  accept(route,current,goal,delta){
+   const {distances,travelDistances}=table(route);
+   // A reversal brakes from the pose on screen. Nothing from the other
+   // direction remains in the target after this input sample.
+   const origin=(goal-current)*delta<0?current:goal;
+   const position=convertMotion(current,distances,travelDistances,scrollWeight);
+   const requested=convertMotion(origin+delta,distances,travelDistances,scrollWeight);
+   const bounded=position+Math.max(-maxLead,Math.min(maxLead,requested-position));
+   return convertMotion(bounded,travelDistances,distances,1/scrollWeight);
+  },
+  advance(route,from,to,dt){
+   const {distances,travelDistances}=table(route);
+   const position=convertMotion(from,distances,travelDistances,scrollWeight);
+   const target=convertMotion(to,distances,travelDistances,scrollWeight);
+   const offset=target-position;
+   if(Math.abs(offset)<.015&&Math.abs(velocity)<.15){velocity=0;return to;}
+   // Exact critically damped step, with a finite input horizon.
+   const decay=Math.exp(-response*dt);
+   const impulse=(velocity-response*offset)*dt;
+   const next=position+offset+(-offset+impulse)*decay;
+   velocity=(velocity-response*impulse)*decay;
+   return convertMotion(next,travelDistances,distances,1/scrollWeight);
+  }
+ };
+}

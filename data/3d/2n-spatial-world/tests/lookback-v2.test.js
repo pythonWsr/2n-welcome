@@ -27,7 +27,7 @@ test('all five visited places, including Garden and Desert, have explicit portra
 test('reading pose is stationary, and all flower endpoints leave a clear central text rectangle',()=>{
  assert.equal(typeof api.flowerPose,'function');
  const cam=camera(),last=api.lookbackPose(1,cam);cam.updateMatrixWorld();
- for(const t of [.88,.94,1])assert.deepEqual(api.lookbackPose(t,camera()),last);
+ for(const t of [.96,.98,1])assert.deepEqual(api.lookbackPose(t,camera()),last);
  const depths=new Set();
  for(let i=0;i<14;i++){
   const v=api.flowerPose(i,1),p=v.clone().project(cam);
@@ -36,6 +36,18 @@ test('reading pose is stationary, and all flower endpoints leave a clear central
   depths.add(Math.round(v.clone().applyMatrix4(cam.matrixWorldInverse).z));
  }
  assert.ok(depths.size>=4,'flower arrangement has no depth');
+});
+
+test('the late portrait approach still changes the view before the caption',()=>{
+ const start=new T.Vector3(...api.lookbackPose(.89,camera()).position);
+ const end=new T.Vector3(...api.lookbackPose(.935,camera()).position);
+ assert.ok(start.distanceTo(end)>3,'another native swipe must visibly advance the late camera');
+ let previous=api.lookbackPose(.80,camera()).position;
+ for(let frame=801;frame<=960;frame++){
+  const next=api.lookbackPose(frame/1000,camera()).position;
+  assert.ok(next[0]>previous[0]&&next[2]<previous[2],`the approach turns back at frame ${frame}`);
+  previous=next;
+ }
 });
 test('reverse seeks and pauses produce the same flower positions without accumulated simulation',()=>{
  assert.equal(typeof api.flowerPose,'function');
