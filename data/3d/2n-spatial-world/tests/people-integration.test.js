@@ -1,3 +1,7 @@
+import {createGesturePlayback} from '../src/gesture-playback.js';
+import {createPeopleScrollMotion} from '../src/people-distance.js';
+import {echoWordmarkCue,ECHO_LIGHTS_FINISH} from '../src/road-story/echo.js';
+import {ROAD_READING_STOPS} from '../src/road-story/path.js';
 import * as manualEntry from '../src/manual-history-entry.js';
 const {limitManualHistoryEntry,manualHistoryEntryEnd,limitManualParticleEnding,limitManualHistoryReverse}=manualEntry;
 import test from 'node:test';
@@ -13,7 +17,7 @@ import {createPeopleGallery} from '../src/people-gallery.js';
 import {normalizeHistory} from '../src/guild-history-data.js';
 const historyData=JSON.parse(readFileSync(new URL('../content/history.json',import.meta.url)));
 import {createAutoplay} from '../src/autoplay.js';
-import {lookbackPose} from '../src/lookback.js';
+import {lookbackPose,STORY_UNITS} from '../src/lookback.js';
 import {pose} from '../src/journey.js';
 import {gardenPose} from '../src/garden-path.js';
 import {oceanPose} from '../src/ocean-production.js';
@@ -23,7 +27,7 @@ import {scrollProgress} from '../src/viewport.js';
 import {createClosureView} from '../src/guild-closure-view.js';
 import {createMonument} from '../src/monument.js';
 import {historyTimeToDistance} from '../src/guild-history-route.js';
-import {particleEndingEnabled} from '../src/guild-next-route.js';
+import {NEXT_UNITS,PARTICLE_ENDING_SECONDS,particleEndingEnabled} from '../src/guild-next-route.js';
 import {renderMemoryPreview} from '../src/guild-memory-preview.js';
 
 const api=await import('../src/people-story.js').catch(()=>({}));
@@ -97,14 +101,14 @@ test('semantic remap retains original member inside changed subwindow numbering'
 
 // The GPU/text boundary is replaced; the actual entry script and scheduler run.
 // This catches adding people to the original ready gate or seeking on retry.
-function entry({floatBuffers=true,constructionError=false,preparationError=false,reduced=false,late=false,galleryFactory,data=fixture,openingFailure=false,historyFailure=false,preview=false,cacheWarmFrames=0}={}){
- const events=new Map(),elements=new Map(),calls={distancePrepared:[],distanceCancelled:[],prepare:0,historyPrepare:0,history:[],next:[],captures:0,memory:[],people:[],companion:[],scroll:[],render:0,shots:[],routes:[]};
+function entry({floatBuffers=true,constructionError=false,preparationError=false,reduced=false,late=false,galleryFactory,data=fixture,openingFailure=false,historyFailure=false,preview=false,cacheWarmFrames=0,gestures=false,scrollQuantum=0,echo=false}={}){
+ const classes=new Set(),events=new Map(),elements=new Map(),calls={distancePrepared:[],distanceCancelled:[],prepare:0,historyPrepare:0,history:[],next:[],captures:0,memory:[],people:[],companion:[],scroll:[],render:0,shots:[],routes:[]};
  const element=id=>{
-  if(!elements.has(id))elements.set(id,{hidden:false,dataset:{},style:{},classList:{add(){},remove(){}},textContent:'',setAttribute(){},querySelector(){return element(id+'-span');},addEventListener(type,fn){events.set(id+':'+type,fn);}});
+  if(!elements.has(id))elements.set(id,{hidden:false,dataset:{},style:{setProperty(name,value){this[name]=value;}},classList:{add(){},remove(){}},textContent:'',setAttribute(){},querySelector(){return element(id+'-span');},addEventListener(type,fn){events.set(id+':'+type,fn);}});
   return elements.get(id);
  };
  let complete;
- let frame,resize,oldReady=false,now=0,scrollY=0,currentReduced=reduced,cacheTicks=0;
+ let frame,resize,oldReady=false,now=0,scrollY=0,currentReduced=reduced,cacheTicks=0,applyScroll=null;
  const resource=()=>({group:new THREE.Group(),ready:true,prepare:async()=>{},update(){},resize(){},capture(){},install(){},prepared:7,displayPrepared:14});
  const companion=resource();companion.captureChain=()=>{calls.captures++;return [];};let openingAttempts=0;companion.prepare=async()=>{openingAttempts++;if(openingFailure&&openingAttempts===1)throw new Error('network interrupted');};companion.update=(...args)=>calls.companion.push(args);
  const gallery=galleryFactory?galleryFactory():resource();
@@ -117,19 +121,24 @@ function entry({floatBuffers=true,constructionError=false,preparationError=false
  const updateGallery=gallery.update;gallery.update=(...args)=>{calls.people.push(args);return updateGallery(...args);};
  const world={loading:{failures:{},counts:{}},groundStatus:'ready',prepare:async()=>{},update(){}};
  const view={width:414,height:896,range:api.TOTAL_UNITS*896};
+ const roads={group:new THREE.Group(),ready:echo,install(){},captureEntry(){},prepare:async()=>{}};
+ const echoView={group:new THREE.Group()};
  class Renderer{extensions={has:()=>floatBuffers};setClearColor(){}setPixelRatio(v){this.ratio=v;}getPixelRatio(){return this.ratio;}setSize(){}initTexture(){}render(scene,cam){calls.render++;calls.shots.push(cam.position.toArray());calls.routes.push(gallery.route);}setAnimationLoop(fn){frame=fn;}}
- const context={particleEndingEnabled,limitManualHistoryEntry,manualHistoryEntryEnd,limitManualParticleEnding,limitManualHistoryReverse,renderMemoryPreview,createMemoryScene:()=>({group:new THREE.Group(),assetCount:14,get particleEndingReady(){return cacheTicks>=cacheWarmFrames;},warmParticleEnding(){cacheTicks++;},prepareParticleEnding(){},invalidateParticleEnding(){cacheTicks=0;calls.invalidated=(calls.invalidated||0)+1;},setPreview(){},update(state,camera){calls.memory.push(state);camera.position.set(0,0,100);},shot:{target:[0,0,0]},install(){}}),URLSearchParams,location:{search:preview?'?historyPreview=1':''},...api,THREE:{...THREE,WebGLRenderer:Renderer},oceanPose,createAutoplay,junglePose,hellPose,lookbackPose,RETURN_START:27.2/28,RETURN_UNITS:28,STORY_UNITS:55.2,pose,gardenPose,scrollProgress,
-  createNextView(){const view=resource();view.readingBounds=new THREE.Box3();view.update=state=>calls.next.push(state);return view;},createMonument,normalizeHistory,historyData,createHistoryView(){const h=resource();h.ready=false;h.readingBounds=new THREE.Box3();h.update=state=>{if(Number.isFinite(state.historyT))calls.history.push(state);};h.prepare=async()=>{calls.historyPrepare++;if(historyFailure&&calls.historyPrepare===1)throw new Error('font unavailable');h.ready=true;};return h;},createLighting(){},createRevealLight(){},atmosphere:()=>({update(){}}),createBiomes:()=>world,createCompanionship:()=>companion,createMapFlowers:resource,createRegionNames:resource,
+ const context={createGesturePlayback,ROAD_READING_STOPS,createGuildRoadStory:()=>({group:new THREE.Group(),ready:false,install(){},captureEntry(){},prepare:async()=>{}}),particleEndingEnabled,limitManualHistoryEntry,manualHistoryEntryEnd,limitManualParticleEnding,limitManualHistoryReverse,renderMemoryPreview,createMemoryScene:()=>({group:new THREE.Group(),assetCount:14,get particleEndingReady(){return cacheTicks>=cacheWarmFrames;},warmParticleEnding(){cacheTicks++;},prepareParticleEnding(){},invalidateParticleEnding(){cacheTicks=0;calls.invalidated=(calls.invalidated||0)+1;},setPreview(){},update(state,camera){calls.memory.push(state);camera.position.set(0,0,100);},shot:{target:[0,0,0]},install(){}}),URLSearchParams,location:{search:(preview?'?historyPreview=1&':'?')+'ending=classic&playback='+(gestures?'gesture':'legacy')},...api,THREE:{...THREE,WebGLRenderer:Renderer},oceanPose,createAutoplay,junglePose,hellPose,lookbackPose,RETURN_START:27.2/28,RETURN_UNITS:28,STORY_UNITS:55.2,pose,gardenPose,scrollProgress,
+  createNextView(){const view=resource();view.readingBounds=new THREE.Box3();view.update=state=>calls.next.push(state);return view;},createMonument,normalizeHistory,historyData,createHistoryView(){const h=resource();h.ready=false;h.readingBounds=new THREE.Box3();h.update=state=>{if(Number.isFinite(state.historyT))calls.history.push(state);};h.prepare=async()=>{calls.historyPrepare++;if(historyFailure&&calls.historyPrepare===1)throw new Error('font unavailable');h.ready=true;};return h;},createLighting(){},createRevealLight(){return {update(){}};},atmosphere:()=>({update(){}}),createBiomes:()=>world,createCompanionship:()=>companion,createMapFlowers:resource,createRegionNames:resource,
   cancelPendingModelLoads(){},createLoadingIntro:()=>({update:({allReady})=>({locked:!allReady,speed:1})}),attachIntroInput(){},allBiomesReady:()=>oldReady,warmBiomeResources:async()=>{},prepareBiomePetals:async()=>{},
-  createPeopleRoute,resizeCourtyard,peopleData:data,createPeopleGallery(data,route){if(!galleryFactory)gallery.route=route||createPeopleRoute(data);if(constructionError)throw new Error('invalid record');return gallery;},
+  createPeopleRoute,resizeCourtyard,createPeopleScrollMotion,peopleData:data,createPeopleGallery(data,route){if(!galleryFactory)gallery.route=route||createPeopleRoute(data);if(constructionError)throw new Error('invalid record');return gallery;},
   preparePeopleDistance(route){calls.distancePrepared.push(route);return ()=>calls.distanceCancelled.push(route);},
   stableViewport(fn){resize=fn;fn(view,null);return()=>view;},
-  document:{body:{append(){}},createElement:tag=>({...element(`preview-${tag}`),append(){},querySelectorAll(){return[];}}),querySelector:s=>element(s.slice(1)),documentElement:{classList:{toggle(){}}},addEventListener(){}},
+  document:{body:{append(){}},createElement:tag=>({...element(`preview-${tag}`),append(){},querySelectorAll(){return[];}}),querySelector:s=>element(s.slice(1)),documentElement:{classList:{toggle(name,on){if(on)classes.add(name);else classes.delete(name);},add(name){classes.add(name);},remove(name){classes.delete(name);}}},addEventListener(){}},
   matchMedia:query=>({get matches(){return query.includes('prefers-reduced-motion')&&currentReduced;}}),devicePixelRatio:1,performance:{now:()=>now},setTimeout:()=>1,clearTimeout(){},requestIdleCallback(){},window:{},
-  addEventListener(type,fn){events.set(type,fn);},scrollTo({top}){scrollY=top;calls.scroll.push(top);},get scrollY(){return scrollY;},
+  addEventListener(type,fn){events.set(type,fn);},scrollTo({top}){const next=scrollQuantum?Math.floor(top/scrollQuantum)*scrollQuantum:top;if(applyScroll)applyScroll=()=>{scrollY=next;};else scrollY=next;calls.scroll.push(top);},get scrollY(){return scrollY;},
  };
+ if(echo)Object.assign(context,{createGuildRoadStory:()=>roads,createFiveRealmEcho:()=>echoView,
+  echoWordmarkCue,ECHO_LIGHTS_FINISH,NEXT_UNITS,PARTICLE_ENDING_SECONDS,location:{search:'?roadPreview=3'},
+  renderRoadStory({chapter}){calls.shots.push(chapter);echoView.group.userData.time=chapter.nextT*PARTICLE_ENDING_SECONDS;}});
  vm.runInNewContext(readFileSync(new URL('../src/main.js',import.meta.url),'utf8').replace(/^import .*;\n/gm,''),context);
- return {calls,gallery,elements,events,get openingAttempts(){return openingAttempts;},complete(){complete();},setReduced(value){currentReduced=value;},async settle(){await new Promise(resolve=>setImmediate(resolve));},tick(){now+=20;frame(now);},open(){oldReady=true;},seek(p){scrollY=p*view.range;},resize(){const old={...view};view.width=896;view.height=414;view.range=api.TOTAL_UNITS*414;resize(view,old);}};
+ return {calls,gallery,elements,events,classes,get openingAttempts(){return openingAttempts;},complete(){complete();},setReduced(value){currentReduced=value;},async settle(){await new Promise(resolve=>setImmediate(resolve));},tick(){now+=20;frame(now);},open(){oldReady=true;},seek(p){scrollY=p*view.range;},move(pixels){scrollY=Math.max(0,Math.min(view.range,scrollY+pixels));},deferScroll(){applyScroll=()=>{};return ()=>{applyScroll();applyScroll=null;};},resize(height=414,width=896){const old={...view};view.width=width;view.height=height;view.range=api.TOTAL_UNITS*height;resize(view,old);}};
 }
 
 test('ready memory petals can show preview despite an unrelated opening resource failure',async()=>{
@@ -176,9 +185,11 @@ test('people font failure cannot lock original opening; retry and resize do not 
  app.open();app.tick();
  assert.equal(app.elements.get('world').dataset.loadingIntro,'false');
  app.events.get('pointerdown')({target:{closest:()=>false}});
- app.seek(api.storyToScroll((api.LEGACY_TOTAL_UNITS-1)/28,app.gallery.route));for(let i=0;i<180;i++)app.tick();
+ const readingTarget=(api.LEGACY_TOTAL_UNITS-1)/28;
+ app.seek(api.storyToScroll(readingTarget,app.gallery.route));for(let i=0;i<680;i++)app.tick();
  assert.equal(app.elements.get('world').dataset.biome,'people');
  const before=Number(app.elements.get('world').dataset.progress);
+ assert.equal(before,Number(readingTarget.toFixed(3)));
  app.events.get('retry-people:click')({stopPropagation(){}});await app.settle();
  app.tick();near(Number(app.elements.get('world').dataset.progress),before);
  app.resize();app.tick();near(Number(app.elements.get('world').dataset.progress),before);
@@ -394,8 +405,8 @@ test('opening failure retry button starts a fresh settled preparation without re
  });
 
 test('manual fling lands on first history text and clears the old far scroll target',async()=>{
- const app=entry();await app.settle();app.open();for(let i=0;i<3;i++)app.tick();app.events.get('touchstart')({type:'touchstart'});
- app.seek(api.storyToScroll((api.LEGACY_TOTAL_UNITS-.1)/28,app.gallery.route));for(let i=0;i<180;i++)app.tick();
+ const app=entry();await app.settle();app.open();app.tick();
+ await atNativePosition(app,(api.LEGACY_TOTAL_UNITS-.1)/28);
  app.seek(1);for(let i=0;i<240;i++)app.tick();
  assert.equal(app.elements.get('world').dataset.biome,'history');const t=Number(app.elements.get('world').dataset.historyProgress);assert.ok(t>=.21&&t<=.24,`must land at first text instead of distant target (${t})`);
  app.seek(api.storyToScroll((api.LEGACY_TOTAL_UNITS+6.4*.55)/28,app.gallery.route));for(let i=0;i<160;i++)app.tick();assert.ok(Number(app.elements.get('world').dataset.historyProgress)>.5,'new manual scroll can continue after landing');
@@ -604,13 +615,13 @@ test('one reverse fling plays through all story events after particles instead o
   app.tick();const state=app.calls.memory.at(-1);
   if(app.elements.get('world').dataset.biome!=='history')continue;
   const t=app.calls.history.at(-1).historyT;
+  assert.equal(app.calls.scroll.length,writes,'camera writes must not interrupt history playback');
   if(!entered){assert.ok(t>.999,'reverse must first show the final story frame');entered=true;}
   if(t>.23)assert.ok(prior-t<=1.35*.02/36+1e-9,`history jumped from ${prior} to ${t}`);
   if(state.eventIndex>=0)visits[state.eventIndex]++;
   prior=t;
  }
  assert.ok(entered);assert.ok(visits.every(n=>n>100),`each story event must be visible: ${visits}`);
- assert.equal(app.calls.scroll.length,writes,'reverse playback must not fight native scrolling');
 });
 
 test('forward input during queued reverse history playback cancels the old backward target immediately',async()=>{
@@ -622,4 +633,324 @@ test('forward input during queued reverse history playback cancels the old backw
  const before=app.calls.history.at(-1).historyT;
  app.seek(.801);app.tick();
  assert.ok(app.calls.history.at(-1).historyT>before,'a downward gesture must not wait for queued story reversal');
+});
+
+
+const wheelEvent=deltaY=>({type:'wheel',deltaY,target:{closest:()=>false},preventDefault(){this.prevented=true;}});
+async function atNativePosition(app,progress){
+ assert.ok(Number.isFinite(progress));
+ app.setReduced(true);app.events.get('touchstart')({type:'touchstart',target:{closest:()=>false},touches:[{clientY:500}]});
+ app.seek(api.storyToScroll(progress,app.gallery.route));app.tick();app.setReduced(false);
+}
+
+const galleryData=JSON.parse(readFileSync(new URL('../content/people.json',import.meta.url)));
+const peopleStory=t=>(STORY_UNITS+api.PEOPLE_UNITS*t)/28;
+const readingCentre=(route,i)=>(route.windows[i].readStart+route.windows[i].readEnd)/2;
+const sceneProgress=app=>Number(app.elements.get('world').dataset.progress);
+const peopleTime=app=>app.calls.people.at(-1)[0];
+function startPeopleTouch(app,clientY=720){
+ app.events.get('touchstart')({type:'touchstart',target:{closest:()=>false},touches:[{clientY}]});
+}
+
+test('small drags move each of the early people shots during the gesture and settle at the native offset',async()=>{
+ const app=entry({gestures:true,data:galleryData,scrollQuantum:1});await app.settle();app.open();app.tick();
+ const route=app.gallery.route;
+ for(const index of [1,2,3,4]){
+  const start=readingCentre(route,index),scroll=api.storyToScroll(peopleStory(start),route);
+  await atNativePosition(app,peopleStory(start));startPeopleTouch(app);
+  const writes=app.calls.scroll.length,before=peopleTime(app);
+  for(let i=0;i<5;i++){app.move(26);app.tick();}
+  assert.ok(peopleTime(app)>before+.0005,'the reading shot begins moving in the first 100ms');
+  for(let i=0;i<25;i++)app.tick();
+  const expected=api.chapterAt(api.scrollToStory(scroll+130/(896*api.TOTAL_UNITS),route)).peopleT;
+  assert.ok(Math.abs(peopleTime(app)-expected)<.0002,'a small pan keeps its native destination');
+  assert.equal(app.calls.scroll.length,writes,'an unclipped drag does not reposition the viewport');
+ }
+});
+
+test('sustained fast scrolling advances through early transfers without releasing old energy after the last delta',async()=>{
+ const app=entry({gestures:true,data:galleryData,scrollQuantum:1});await app.settle();app.open();app.tick();
+ const route=app.gallery.route,first=readingCentre(route,1),third=readingCentre(route,3);
+ await atNativePosition(app,peopleStory(first));
+ app.events.get('autoplay:click')({stopPropagation(){}});app.tick();
+ assert.equal(app.elements.get('autoplay').textContent,'暂停播放');
+ startPeopleTouch(app);
+ const writes=app.calls.scroll.length;
+ let prior=peopleTime(app),maxStep=0,previous=new THREE.Vector3(...app.calls.shots.at(-1));
+ for(let i=0;i<100;i++){
+  if(i===32||i===67)startPeopleTouch(app);
+  app.move(280);app.tick();
+  const t=peopleTime(app);
+  assert.ok(t>prior,'every fresh sample moves the camera through the previous hold points');
+  prior=t;
+  const point=new THREE.Vector3(...app.calls.shots.at(-1));maxStep=Math.max(maxStep,point.distanceTo(previous));previous=point;
+ }
+ assert.ok(prior>third,'sustained input reaches later people without an artificial landing');
+ assert.ok(maxStep<5.8,`camera travelled ${maxStep} world units in one 20ms frame`);
+ assert.equal(app.calls.scroll.length,writes,'the viewport is not rewritten during the moving burst');
+ assert.equal(app.elements.get('autoplay').textContent,'自动播放');
+ for(let i=0;i<30;i++)app.tick();
+ const settled=peopleTime(app);
+ for(let i=0;i<150;i++)app.tick();
+ near(peopleTime(app),settled);
+ assert.equal(app.calls.scroll.length,writes+1,'one reconciliation restores future native scroll range');
+});
+
+test('one fast fling from lookback continues into the courtyard without planting an old target on a later card',async()=>{
+ const app=entry({gestures:true,data:galleryData,scrollQuantum:1});await app.settle();app.open();app.tick();
+ const seam=STORY_UNITS/28,route=app.gallery.route;
+ await atNativePosition(app,seam-.017);startPeopleTouch(app);
+ const writes=app.calls.scroll.length;
+ for(let i=0;i<24;i++){app.move(440);app.tick();}
+ const during=peopleTime(app);
+ assert.ok(during>route.windows[0].readStart,'ongoing movement crosses the seam before release');
+ assert.equal(app.calls.scroll.length,writes);
+ for(let i=0;i<32;i++)app.tick();
+ const settled=peopleTime(app);
+ assert.ok(settled<route.windows[2].readStart,'a single fast pass did not store a later card');
+ for(let i=0;i<100;i++)app.tick();
+ near(peopleTime(app),settled);
+ for(let i=0;i<8;i++){app.move(32);app.tick();}
+ assert.ok(peopleTime(app)>settled,'another pan can continue without touchend');
+});
+
+test('a fast burst at the physical bottom discards excess even when native scroll acknowledgement is late',async()=>{
+ for(const index of [1,2,3]){
+  const app=entry({gestures:true,data:galleryData,scrollQuantum:1});await app.settle();app.open();app.tick();
+  const route=app.gallery.route,start=readingCentre(route,index);
+  await atNativePosition(app,peopleStory(start));startPeopleTouch(app);
+  const writes=app.calls.scroll.length,applyLanding=app.deferScroll();
+  app.seek(1);for(let i=0;i<30;i++)app.tick();
+  const settled=peopleTime(app);
+  assert.ok(settled>start&&settled<route.windows[index+1].readEnd,'only a local move remains');
+  assert.equal(app.calls.scroll.length,writes+1);
+  applyLanding();app.tick();
+  near(peopleTime(app),settled);
+  for(let i=0;i<30;i++)app.tick();
+  near(peopleTime(app),settled);
+  for(let i=0;i<12;i++){app.move(32);app.tick();}
+  assert.ok(peopleTime(app)>settled,'the next drag can move after the native page reached its edge');
+  assert.equal(app.calls.scroll.length,writes+1);
+ }
+});
+
+test('an ongoing native pan keeps moving after a small first step across the lookback seam',async()=>{
+ const app=entry({gestures:true,scrollQuantum:1});await app.settle();app.open();app.tick();
+ const seam=STORY_UNITS/28,route=app.gallery.route;
+ await atNativePosition(app,seam-.006);startPeopleTouch(app);
+ const progress=()=>Number(app.elements.get('world').dataset.progress);
+ app.seek(api.storyToScroll(seam+.004,route));
+ for(let i=0;i<35;i++)app.tick();
+ assert.ok(progress()>seam);
+ const firstStep=progress();
+ app.seek(api.storyToScroll(seam+.045,route));
+ for(let i=0;i<45;i++)app.tick();
+ assert.ok(progress()>firstStep+.008);
+ app.events.get('touchend')({touches:[]});
+});
+
+test('native-only motion can travel back into lookback when WebView sends no touchend',async()=>{
+ const app=entry({gestures:true,data:galleryData,scrollQuantum:1});await app.settle();app.open();app.tick();
+ const seam=STORY_UNITS/28,route=app.gallery.route;
+ await atNativePosition(app,peopleStory(readingCentre(route,1)));startPeopleTouch(app);
+ const writes=app.calls.scroll.length;
+ const canvas=app.elements.get('world');
+ for(let i=0;i<55;i++){app.move(-95);app.tick();}
+ assert.equal(canvas.dataset.biome,'lookback');
+ assert.equal(app.calls.scroll.length,writes,'native events alone carry the reverse movement');
+ const before=sceneProgress(app);
+ for(let i=0;i<39;i++){app.move(100);app.tick();}
+ assert.ok(sceneProgress(app)>before,'the next forward pan uses new deltas immediately');
+});
+
+test('a quick reverse brakes the existing velocity and follows the new direction without waiting for a landing',async()=>{
+ const app=entry({gestures:true,data:galleryData});await app.settle();app.open();app.tick();
+ const route=app.gallery.route,start=readingCentre(route,2);
+ await atNativePosition(app,peopleStory(start));startPeopleTouch(app);
+ const writes=app.calls.scroll.length;
+ for(let i=0;i<9;i++){app.move(360);app.tick();}
+ const sample=i=>app.calls.people.at(1-2*i)[0];
+ const before=sample(1),forwardStep=before-sample(2);
+ app.move(-35);app.tick();
+ const braking=peopleTime(app)-before;
+ assert.ok(braking>=0&&braking<forwardStep,`one braking frame carries part of the outgoing velocity (${braking} from ${forwardStep})`);
+ for(let i=0;i<15;i++){app.move(-32);app.tick();}
+ assert.ok(peopleTime(app)<before,'a short reverse responds before any viewport rebase');
+ assert.equal(app.calls.scroll.length,writes);
+ for(let i=0;i<32;i++)app.tick();
+ const settled=peopleTime(app);for(let i=0;i<100;i++)app.tick();
+ near(peopleTime(app),settled);
+});
+
+test('continuous people input hands one segment to the road and reversing hands native travel back',async()=>{
+ const app=entry({gestures:true,data:galleryData,scrollQuantum:1});await app.settle();app.open();app.tick();
+ const seam=api.LEGACY_TOTAL_UNITS/28,target={closest:()=>false};
+ await atNativePosition(app,seam-.015);startPeopleTouch(app);
+ for(let i=0;i<25&&!app.classes.has('gesture-playback');i++){app.move(180);app.tick();}
+ const canvas=app.elements.get('world');
+ assert.equal(app.classes.has('gesture-playback'),true);
+ const move=y=>app.events.get('touchmove')({target,touches:[{clientY:y}],preventDefault(){}});
+ for(let i=0;i<510;i++){if(i%6===0)move(700-i);app.tick();}
+ near(Number(canvas.dataset.playbackSeconds),9.3);
+ near(Number(canvas.dataset.playbackTarget),9.3);
+ app.events.get('touchend')({touches:[]});
+ startPeopleTouch(app,260);move(310);
+ for(let i=0;i<490;i++)app.tick();
+ assert.equal(app.classes.has('gesture-playback'),false);
+ assert.ok(Math.abs(sceneProgress(app)-seam)<.001);
+ for(let i=0;i<20;i++)app.tick();
+ assert.ok(Math.abs(sceneProgress(app)-seam)<.001,'old input never pulls the reverse handoff away');
+ startPeopleTouch(app,260);
+ for(let i=0;i<20;i++){app.move(-44);app.tick();}
+ assert.ok(sceneProgress(app)<seam-.005,'fresh reverse movement drives the final people shot');
+});
+
+test('default control restores native scrolling throughout hero and five regions',async()=>{
+ const actual=entry({gestures:true}),original=entry();await actual.settle();await original.settle();actual.open();original.open();actual.tick();original.tick();
+ for(const p of [3,10,17,22,25.5,33,49].map(units=>units/api.TOTAL_UNITS)){
+  const a=wheelEvent(8000),b=wheelEvent(8000);actual.events.get('wheel')(a);original.events.get('wheel')(b);
+  assert.equal(a.prevented,undefined,'original sections must retain native wheel scrolling');
+  actual.seek(p);original.seek(p);for(let i=0;i<15;i++){actual.tick();original.tick();assert.equal(actual.elements.get('world').dataset.progress,original.elements.get('world').dataset.progress);}
+  assert.equal(actual.classes.has('gesture-playback'),false);
+ }
+});
+
+test('people reading keeps the original distance mapping with scoped controls enabled',async()=>{
+ const actual=entry({gestures:true}),original=entry();await actual.settle();await original.settle();actual.open();original.open();actual.tick();original.tick();
+ const p=(STORY_UNITS+api.PEOPLE_UNITS*.45)/28;await atNativePosition(actual,p);await atNativePosition(original,p);assert.equal(actual.elements.get('world').dataset.biome,'people');
+ for(const [delta,t] of [[2000,.55],[-2000,.38]]){
+  const event=wheelEvent(delta);actual.events.get('wheel')(event);original.events.get('wheel')(wheelEvent(delta));assert.equal(event.prevented,undefined);
+  const target=api.storyToScroll((STORY_UNITS+api.PEOPLE_UNITS*t)/28,actual.gallery.route);actual.seek(target);original.seek(target);
+  for(let n=0;n<80;n++){actual.tick();original.tick();assert.equal(actual.elements.get('world').dataset.progress,original.elements.get('world').dataset.progress);}
+ }
+ assert.equal(actual.classes.has('gesture-playback'),false);
+});
+
+test('road section alone ignores gesture magnitude and native scroll distance',async()=>{
+ const a=entry({gestures:true}),b=entry({gestures:true});await a.settle();await b.settle();a.open();b.open();a.tick();b.tick();
+ const p=(api.LEGACY_TOTAL_UNITS+.4*6.4)/28;await atNativePosition(a,p);await atNativePosition(b,p);
+ const small=wheelEvent(12),large=wheelEvent(18000);a.events.get('wheel')(small);b.events.get('wheel')(large);assert.equal(small.prevented,true);assert.equal(large.prevented,true);
+ for(let i=0;i<100;i++){if(i%3===0)b.events.get('wheel')(wheelEvent(18000));a.tick();b.tick();}
+ assert.equal(a.elements.get('world').dataset.playbackSeconds,b.elements.get('world').dataset.playbackSeconds);assert.equal(a.elements.get('world').dataset.playbackTarget,b.elements.get('world').dataset.playbackTarget);
+ const before=Number(a.elements.get('world').dataset.playbackSeconds);a.seek(1);a.tick();near(Number(a.elements.get('world').dataset.playbackSeconds)-before,.02);
+ a.events.get('wheel')(wheelEvent(-10000));a.tick();near(Number(a.elements.get('world').dataset.playbackSeconds),before);
+ a.resize();a.tick();near(Number(a.elements.get('world').dataset.playbackSeconds),before-.02);
+});
+
+test('road touch reversal is immediate and each gesture selects just one reading stop',async()=>{
+ const app=entry({gestures:true});await app.settle();app.open();app.tick();await atNativePosition(app,(api.LEGACY_TOTAL_UNITS+.4*6.4)/28);const target={closest:()=>false};
+ app.events.get('touchstart')({type:'touchstart',target,touches:[{clientY:500}]});const move=y=>app.events.get('touchmove')({target,touches:[{clientY:y}],preventDefault(){}});
+ move(480);for(let i=0;i<30;i++){move(470-i*9);app.tick();}const first=Number(app.elements.get('world').dataset.playbackSeconds);move(230);app.tick();assert.ok(Number(app.elements.get('world').dataset.playbackSeconds)<first);
+});
+
+test('particle ending retains original native targets and forward/reverse rates',async()=>{
+ const actual=entry({gestures:true}),original=entry();await actual.settle();await original.settle();actual.open();original.open();actual.tick();original.tick();
+ const p=(api.NEXT_START_UNITS+1.2)/28;await atNativePosition(actual,p);await atNativePosition(original,p);
+ for(const [delta,destination] of [[8000,1],[-8000,api.storyToScroll((api.NEXT_START_UNITS+.1)/28,actual.gallery.route)]]){
+  const a=wheelEvent(delta);actual.events.get('wheel')(a);original.events.get('wheel')(wheelEvent(delta));assert.equal(a.prevented,undefined);
+  actual.seek(destination);original.seek(destination);for(let i=0;i<200;i++){actual.tick();original.tick();assert.equal(actual.elements.get('world').dataset.progress,original.elements.get('world').dataset.progress);}
+  assert.equal(actual.classes.has('gesture-playback'),false);
+ }
+});
+
+test('flings enter the road at either boundary and exiting hands native scrolling back',async()=>{
+ const app=entry({gestures:true});await app.settle();app.open();app.tick();
+ await atNativePosition(app,(api.LEGACY_TOTAL_UNITS-.01)/28);app.events.get('wheel')(wheelEvent(20000));app.seek(1);app.tick();
+ for(let i=0;i<75&&!app.classes.has('gesture-playback');i++)app.tick();
+ near(Number(app.elements.get('world').dataset.playbackSeconds),0);assert.equal(app.classes.has('gesture-playback'),true);
+ for(let i=0;i<480;i++)app.tick();near(Number(app.elements.get('world').dataset.playbackSeconds),9.3);
+ for(const count of [460,530,380]){app.events.get('wheel')(wheelEvent(100));for(let i=0;i<count;i++)app.tick();}
+ assert.equal(app.classes.has('gesture-playback'),false);const down=wheelEvent(1000);app.events.get('wheel')(down);assert.equal(down.prevented,undefined);app.seek(1);for(let i=0;i<100;i++)app.tick();assert.equal(app.elements.get('world').dataset.biome,'next');
+ app.events.get('wheel')(wheelEvent(-20000));app.seek(.1);let entered=false;
+ for(let i=0;i<1000;i++){app.tick();if(app.classes.has('gesture-playback')){entered=true;break;}}assert.equal(entered,true);near(Number(app.elements.get('world').dataset.playbackSeconds),36);
+ // The existing upward fling has already triggered a single reverse road segment.
+ for(let i=0;i<380;i++)app.tick();near(Number(app.elements.get('world').dataset.playbackSeconds),28.6);
+ for(const count of [530,460,480]){app.events.get('wheel')(wheelEvent(-100));for(let i=0;i<count;i++)app.tick();}
+ assert.equal(app.classes.has('gesture-playback'),false);const up=wheelEvent(-1000);app.events.get('wheel')(up);assert.equal(up.prevented,undefined);app.seek(.1);for(let i=0;i<20;i++)app.tick();assert.notEqual(app.elements.get('world').dataset.biome,'history');
+});
+
+test('rounded native scroll cannot reverse a completed road exit while the finger is resting',async()=>{
+ for(const [quantum,floatBuffers] of [[1,true],[.5,true],[1/3,true],[1,false]]){
+  const app=entry({gestures:true,scrollQuantum:quantum,floatBuffers});await app.settle();app.open();app.tick();
+  await atNativePosition(app,(api.LEGACY_TOTAL_UNITS+6.4*.75)/28);
+  app.events.get('wheel')(wheelEvent(100));for(let i=0;i<100;i++)app.tick();near(Number(app.elements.get('world').dataset.playbackSeconds),28.6);
+  const target={closest:()=>false};app.events.get('touchstart')({type:'touchstart',target,touches:[{clientY:500}]});app.events.get('touchmove')({target,touches:[{clientY:470}],preventDefault(){}});for(let i=0;i<380;i++)app.tick();app.events.get('touchend')({touches:[]});
+  assert.equal(app.classes.has('gesture-playback'),false,'exit remains at the boundary after native rounding');
+  for(let i=0;i<200;i++)app.tick();
+  near(Number(app.elements.get('world').dataset.playbackSeconds),36);
+  assert.equal(app.classes.has('gesture-playback'),false,'idle must not synthesize a reverse road gesture');
+  const down=wheelEvent(1000);app.events.get('wheel')(down);assert.equal(down.prevented,undefined);
+  app.seek(1);for(let i=0;i<100;i++)app.tick();assert.equal(app.elements.get('world').dataset.biome,'next');
+ }
+});
+
+test('viewport remap retains the completed road boundary side after native rounding',async()=>{
+ for(const height of [412,417]){
+  const app=entry({gestures:true,scrollQuantum:1});await app.settle();app.open();app.tick();await atNativePosition(app,(api.LEGACY_TOTAL_UNITS+6.4*.9)/28);
+  app.events.get('wheel')(wheelEvent(100));for(let i=0;i<200;i++)app.tick();
+  assert.equal(app.classes.has('gesture-playback'),false);
+  app.resize(height);for(let i=0;i<120;i++)app.tick();
+  assert.equal(app.classes.has('gesture-playback'),false,'resizing must not move the completed native landing inside the road');
+  near(Number(app.elements.get('world').dataset.playbackSeconds),36);
+  app.events.get('wheel')(wheelEvent(1000));app.seek(1);for(let i=0;i<100;i++)app.tick();assert.equal(app.elements.get('world').dataset.biome,'next');
+ }
+});
+
+test('one touch gesture carries the default road through the visible Echo handoff',async()=>{
+ const app=entry({echo:true,scrollQuantum:1});
+ await app.settle();app.open();app.tick();
+ const canvas=app.elements.get('world'),target={closest:()=>false};
+ near(Number(canvas.dataset.playbackSeconds),28.6);
+ app.events.get('touchstart')({type:'touchstart',target,touches:[{clientY:500}]});
+ app.events.get('touchmove')({target,touches:[{clientY:450}],preventDefault(){}});
+ app.events.get('touchend')({touches:[]});
+ let last=28.6,crossed=0;
+ for(let i=0;i<820;i++){
+  app.tick();
+  const seconds=Number(canvas.dataset.playbackSeconds);
+  if(last>35.84&&seconds<36.2){near(seconds-last,.02);crossed++;}
+  if(seconds>36.08&&seconds<41.98)near(seconds-last,.02);
+  last=seconds;
+ }
+ assert.ok(crossed>10);
+ assert.equal(canvas.dataset.biome,'next');
+ assert.equal(canvas.dataset.playbackScope,'native');
+ near(Number(canvas.dataset.playbackSeconds),36+ECHO_LIGHTS_FINISH);
+ const down=wheelEvent(1000);app.events.get('wheel')(down);
+ assert.equal(down.prevented,undefined);
+ app.seek(1);for(let i=0;i<125;i++)app.tick();
+ app.events.get('wheel')(wheelEvent(-1000));app.seek(.4);
+ let reversed=0;
+ for(let i=0;i<840;i++){
+  const before=Number(canvas.dataset.playbackSeconds);app.tick();
+  if(before>35.8&&before<36.1){
+   const after=Number(canvas.dataset.playbackSeconds);
+   assert.ok(before-after>=.0199&&before-after<.0207);
+   reversed++;
+  }
+ }
+ assert.ok(reversed>8);
+ near(Number(canvas.dataset.playbackSeconds),28.6);
+});
+
+test('Echo ends with a reversible 2n signature and no replay control',async()=>{
+ const app=entry({echo:true,reduced:true});await app.settle();app.open();app.tick();
+ const mark=app.elements.get('echo-wordmark'),replay=app.elements.get('replay');
+ const at=seconds=>{
+  app.seek((api.NEXT_START_UNITS+NEXT_UNITS*seconds/PARTICLE_ENDING_SECONDS)/api.TOTAL_UNITS);
+  app.tick();
+ };
+ app.events.get('touchstart')({type:'touchstart',target:{closest:()=>false}});
+ at(14);assert.equal(mark.hidden,true);
+ at(15.85);assert.equal(mark.hidden,false);
+ assert.ok(mark.style.opacity>.49&&mark.style.opacity<.51);
+ const halfway=mark.style['--echo-sheen'];
+ assert.ok(parseFloat(halfway)>90&&parseFloat(halfway)<100);
+ assert.equal(mark.style['--echo-reveal'],mark.style.opacity);
+ at(16.14);assert.ok(parseFloat(mark.style['--echo-sheen'])<parseFloat(halfway));
+ assert.equal(replay.hidden,true);
+ at(16.5);assert.equal(mark.style.opacity,1);
+ at(18);assert.equal(mark.style.opacity,1);assert.equal(mark.style['--echo-sheen'],'0%');assert.equal(replay.hidden,true);
+ at(15.85);assert.equal(mark.style['--echo-sheen'],halfway);
+ at(14);assert.equal(mark.hidden,true);assert.equal(replay.hidden,true);
 });

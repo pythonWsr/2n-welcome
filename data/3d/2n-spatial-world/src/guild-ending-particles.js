@@ -1,11 +1,12 @@
 import * as T from 'three';
-import {nextSmooth,PARTICLE_MARK_FORMED,PARTICLE_PETALS_ARRIVED} from './guild-next-route.js';
+import {nextSmooth,PARTICLE_MARK_FORMED} from './guild-next-route.js';
 import {createMonument} from './monument.js';
 import {MeshSurfaceSampler} from 'three/addons/math/MeshSurfaceSampler.js';
 import {ENDING_FLOW_GLSL,endingGlyphProgress,endingGateProgress,endingFlowCenter} from './guild-ending-flow.js';
 import {createEndingFluid} from './guild-ending-fluid.js';
 import {materialRouteTime,MATERIAL_RENDER_GLSL} from './guild-ending-material.js';
 import {endingDimensionTransforms,endingDimensionFrame,ENDING_GATE_COUNT} from './guild-ending-frames.js';
+import {particlePetalPoint} from './guild-ending-petal-route.js';
 
 // Reference study: FrostNovaOrg/world-execute-web engine/swarm.js,
 // engine/rig.js, ch/title/galaxy.js and 02_title.js drawGatherR. Independently authored:
@@ -52,7 +53,7 @@ export function endingPetalFrame(pose,aspect,anchors){
    const radius=5.9/(depth*half),gap=placed.length?Math.min(...placed.map(p=>Math.hypot((x-p.x)*aspect,y-p.y)/(radius+p.radius))):2;
    if(gap>score){score=gap;best={x,y,radius};}
   }
-  placed.push(best);slots.set(a.id,{position:new T.Vector3(best.x*depth*half*aspect,best.y*depth*half,-depth).applyMatrix4(camera.matrixWorld),phase:index*2.39996,ring:index%3,aspect,flight:petalFlight(a)});
+  placed.push(best);slots.set(a.id,{position:new T.Vector3(best.x*depth*half*aspect,best.y*depth*half,-depth).applyMatrix4(camera.matrixWorld),phase:index*2.39996,stagingPhase:index*2.39996,ring:index%3,aspect,flight:petalFlight(a)});
  }
  return slots;
 }
@@ -61,44 +62,22 @@ export function endingPetalPose(a,t,reduced=false){
  const phase=a.longitude+t*12+a.branch*.7;
  return reduced?[0,0,0]:[.07*Math.sin(phase)*escort,.08*Math.cos(phase*.8)*escort,.22*Math.sin(phase*.6)*escort];
 }
-export function endingPetalPoint(a,start,t,time=0,reduced=false,slots=null,particleEnding=true){
+export function endingPetalPoint(a,start,t,time=0,reduced=false,slots=null,particleEnding=true,ambientTime=0){
+ if(particleEnding)return particlePetalPoint(a,start,t,time,reduced,slots?.get(a.id),ambientTime,slots?.get(a.id)?.flight||petalFlight(a));
  const slot=slots?.get(a.id),aspect=slot?.aspect||.6,fit=Math.min(1,aspect/.6),motion=reduced?0:1;
  // Original 158c2fb entry: petals begin rotating while they move outwards.
- const spiral=nextSmooth((t-.12)/.35),theta=a.longitude+spiral*1.6+t*18*.09*spiral*motion;
+ const spiral=nextSmooth((t-.12)/.35),theta=a.longitude+spiral*1.6+(t*18*.09*spiral+ambientTime*.10)*motion;
  const radius=54+(a.branch||0)*18+12*a.u;
  const early=new T.Vector3(Math.cos(theta)*radius*fit,30+Math.sin(theta)*radius*.46,-14+Math.sin(theta)*radius*.62+(a.u-.5)*48);
  const route=endingFlowCenter(endingGateProgress(Math.max(0,t-(a.u-.5)*.035)),fit);
- const angle=a.longitude+(t-.22)*(3.2+.8*a.u)*motion+a.branch*.6;
+ const angle=a.longitude+((t-.22)*(3.2+.8*a.u)+ambientTime*.18)*motion+a.branch*.6;
  const spread=52+18*a.u+14*nextSmooth((t-.46)/.10)+12*nextSmooth((t-.55)/.15)*(1-nextSmooth((t-.80)/.10));
  const escort=new T.Vector3(route[0]+Math.cos(angle)*spread*fit,route[1]+Math.sin(angle)*spread*.65,route[2]+Math.sin(angle*1.4+a.branch)*45+(a.u-.5)*42);
  const cloud=early.lerp(escort,nextSmooth((t-.20)/.12));
- let destination;
- if(particleEnding){
-  // Arrive directly in one loose lower XZ band. The old scattered landing
-  // points belong only to the legacy ending, never to this transition.
-  const phase=slot?.phase??a.longitude,r=60+6*Math.sin(phase*.73+a.u*4)+4*Math.cos(phase*1.21),orbitFit=Math.min(1,aspect/.75);
-  const height=21+4*Math.sin(phase*1.7+a.u*4);
-  // One angular phase throughout arrival and idle: blending opposite points
-  // in Cartesian space would collapse the ring on a long-idle rewind.
-  const angle=phase-(reduced?0:time*.14);
-  destination=new T.Vector3(Math.cos(angle)*r*orbitFit,height+1.6*Math.sin(angle*2+a.branch),-14-Math.sin(angle)*r*.9);
- }else{
-  destination=slot?.position.clone()||new T.Vector3(Math.cos(a.longitude)*radius*fit,30+Math.sin(a.longitude)*radius*.46,-14+Math.sin(a.longitude)*radius*.62);
-  if(slot&&!reduced)destination.add(new T.Vector3(Math.sin(time*.12+slot.phase)*.8,Math.cos(time*.13+slot.phase)*.8,Math.sin(time*.11+slot.phase)*1.8));
- }
- if(particleEnding){
-  const flight=slot?.flight||petalFlight(a),stage=(t-PARTICLE_MARK_FORMED)/(PARTICLE_PETALS_ARRIVED-PARTICLE_MARK_FORMED);
-  const u=Math.max(0,Math.min(1,(stage-flight.delay)/(flight.finish-flight.delay)));
-  cloud.lerp(destination,nextSmooth(u));
-  // Each identity follows its own 3D arc. The bump and its first two
-  // derivatives vanish at either end, retaining the escort/orbit velocity.
-  const arc=64*u*u*u*(1-u)*(1-u)*(1-u)*motion;
-  cloud.add(new T.Vector3(flight.bend[0]*fit,flight.bend[1],flight.bend[2]).multiplyScalar(arc));
- }else cloud.lerp(destination,nextSmooth((t-.68)/.22));
- const flight=slot?.flight||petalFlight(a),departure=.006+.018*flight.delay/.22;
- // Preserve each live story point and its velocity at the boundary, then
- // carry it into the star field over the existing first 3.24 seconds.
- const enter=particleEnding?nextSmooth((t-departure)/(.18-departure)):(nextSmooth((t-.10-(a.u%.2)*.12)/.58)+(1-nextSmooth((t-.10-(a.u%.2)*.12)/.58))*nextSmooth((t-.18)/.12));
+ const destination=slot?.position.clone()||new T.Vector3(Math.cos(a.longitude)*radius*fit,30+Math.sin(a.longitude)*radius*.46,-14+Math.sin(a.longitude)*radius*.62);
+ if(slot&&!reduced)destination.add(new T.Vector3(Math.sin(time*.12+slot.phase)*.8,Math.cos(time*.13+slot.phase)*.8,Math.sin(time*.11+slot.phase)*1.8));
+ cloud.lerp(destination,nextSmooth((t-.68)/.22));
+ const enter=(nextSmooth((t-.10-(a.u%.2)*.12)/.58)+(1-nextSmooth((t-.10-(a.u%.2)*.12)/.58))*nextSmooth((t-.18)/.12));
  return start.map((v,i)=>T.MathUtils.lerp(v,cloud.getComponent(i),enter));
 }
 // Sample the exact opening sculpture, retaining its separate superscript n,
@@ -138,8 +117,8 @@ export function createEndingParticles({renderer}={}){
  catch(error){geometry.dispose();occluder.traverse(o=>o.geometry?.dispose());depthMaterial.dispose();throw error;}
  // Ordinary alpha blending bounds dense crossings to the palette; visibility
  // comes from wider bright cores, not unbounded additive accumulation.
- const material=new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:true,blending:T.NormalBlending,toneMapped:false,uniforms:{uT:{value:0},uTime:{value:0},uPixels:{value:896},uAspect:{value:.6},uReduced:{value:0},uFrameInverse:{value:Array.from({length:ENDING_GATE_COUNT},()=>new T.Matrix4())},uFramePulse:{value:new Float32Array(ENDING_GATE_COUNT)}},
- vertexShader:`attribute vec4 aSeed; attribute vec3 aNormal,aCloud;attribute vec2 aFluidUV;uniform sampler2D uFluidA,uFluidB,uFluidC,uFluidD;uniform vec4 uFluidWeights;uniform float uFluidEnabled; uniform float uT,uTime,uPixels,uAspect,uReduced; uniform float uFramePulse[${ENDING_GATE_COUNT}]; uniform mat4 uFrameInverse[${ENDING_GATE_COUNT}]; varying vec3 vColor; varying float vEnergy; varying float vMorph; varying float vMetal;varying float vBlur;
+ const material=new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:true,blending:T.NormalBlending,toneMapped:false,uniforms:{uT:{value:0},uTime:{value:0},uPixels:{value:896},uAspect:{value:.6},uReduced:{value:0},uRoadLight:{value:0},uFrameInverse:{value:Array.from({length:ENDING_GATE_COUNT},()=>new T.Matrix4())},uFramePulse:{value:new Float32Array(ENDING_GATE_COUNT)}},
+ vertexShader:`attribute vec4 aSeed; attribute vec3 aNormal,aCloud;attribute vec2 aFluidUV;uniform sampler2D uFluidA,uFluidB,uFluidC,uFluidD;uniform vec4 uFluidWeights;uniform float uFluidEnabled; uniform float uT,uTime,uPixels,uAspect,uReduced,uRoadLight; uniform float uFramePulse[${ENDING_GATE_COUNT}]; uniform mat4 uFrameInverse[${ENDING_GATE_COUNT}]; varying vec3 vColor; varying float vEnergy; varying float vMorph; varying float vMetal;varying float vBlur;
  float ease(float x){x=clamp(x,0.,1.);return x*x*x*(10.+x*(-15.+6.*x));}
  ${ENDING_FLOW_GLSL}
  ${MATERIAL_RENDER_GLSL}
@@ -190,6 +169,15 @@ export function createEndingParticles({renderer}={}){
  float shade=mix(.55+.22*nearSide+.13*pockets+.10*aSeed.z,1.,frontStage);
  vec3 colour=mix(biome(group),vec3(.75,.82,.9),star*.25*(1.-frontStage))*shade;
  vMorph=gather;vColor=mix(colour,vec3(.72,.80,.89)*vMetal,gather);
+ // A local highlight receives the road light before the existing flow unfolds.
+ if(uRoadLight>.001&&uT<.13){
+  float handoffTime=ease(uT/.035)*(1.-ease((uT-.025)/.105));
+  vec3 handoffCenter=mix(vec3(25.,45.,8.),vec3(0.,35.,-14.),ease(uT/.105));
+  vec3 handoffDelta=(p-handoffCenter)/24.;
+  float handoff=uRoadLight*handoffTime*exp(-dot(handoffDelta,handoffDelta));
+  vEnergy+=handoff*.24;
+  vColor=mix(vColor,vec3(1.,.76,.43),handoff*.58);
+ }
  }`,
  fragmentShader:`varying vec3 vColor;varying float vEnergy;varying float vMorph;varying float vMetal;varying float vBlur;void main(){float r=length(gl_PointCoord-.5)*2.;float core=exp(-r*r*13.);float halo=exp(-r*r*5.)*(1.-smoothstep(.75,1.,r));float coverage=mix(core*.85+halo*.15,halo,vBlur);float alpha=coverage*min(.58,vEnergy*1.6);gl_FragColor=vec4(vColor,alpha);
  #include <colorspace_fragment>
@@ -198,7 +186,7 @@ export function createEndingParticles({renderer}={}){
  material.uniforms.uFluidWeights={value:new T.Vector4(0,1,0,0)};material.uniforms.uFluidEnabled={value:fluid?1:0};
  const points=new T.Points(geometry,material);points.name='ending-shape-swarm';points.frustumCulled=false;points.visible=false;
  let disposed=false;
- return {points,occluder,update(t,time,camera,reduced=false,particleEnding=!!fluid){if(disposed)return;points.visible=Number.isFinite(t)&&t>0;material.uniforms.uT.value=Number.isFinite(t)?t:0;material.uniforms.uTime.value=time;material.uniforms.uAspect.value=camera.aspect;material.uniforms.uPixels.value=(globalThis.devicePixelRatio||1)*896;material.uniforms.uReduced.value=reduced?1:0;
+ return {points,occluder,setRoadLightHandoff(value){material.uniforms.uRoadLight.value=T.MathUtils.clamp(value||0,0,1);},update(t,time,camera,reduced=false,particleEnding=!!fluid){if(disposed)return;points.visible=Number.isFinite(t)&&t>0;material.uniforms.uT.value=Number.isFinite(t)?t:0;material.uniforms.uRoadLight.value=0;material.uniforms.uTime.value=time;material.uniforms.uAspect.value=camera.aspect;material.uniforms.uPixels.value=(globalThis.devicePixelRatio||1)*896;material.uniforms.uReduced.value=reduced?1:0;
   occluder.visible=particleEnding&&Number.isFinite(t)&&t>=PARTICLE_MARK_FORMED;occluder.position.set(0,43,-14);occluder.scale.setScalar(Math.min(1.12,camera.aspect*1.75));
   const sample=fluid?.update(t);
   if(sample){['uFluidA','uFluidB','uFluidC','uFluidD'].forEach((name,i)=>material.uniforms[name].value=sample.frames[i]);material.uniforms.uFluidWeights.value.fromArray(sample.weights);}

@@ -49,12 +49,12 @@ test('groups preserve source order and remainder', () => {
 test('windows are continuous and deterministic', () => {
   assert.equal(typeof courtyard.createPeopleRoute, 'function');
   const route = courtyard.createPeopleRoute(data(95));
-  assert.ok(Math.abs(route.seconds-(2 + 4.5 + 6.5 + 14 * 3.2 + 2 + 17 * .9))<1e-10);
   assert.equal(route.windows[0].start, 0);
   assert.equal(route.windows.at(-1).end, 1);
   route.windows.forEach((window, index) => {
     assert.ok(window.start <= window.readStart && window.readStart < window.readEnd && window.readEnd <= window.end);
     if (index) assert.equal(window.start, route.windows[index - 1].end);
+    assert.ok(Math.abs((window.readEnd-window.readStart)*route.seconds-route.stations[index].readSeconds)<1e-10);
     const sample = courtyard.sampleCourtyard(route, (window.readStart + window.readEnd) / 2, 414 / 896);
     assert.equal(sample.primaryStation, index);
     assert.equal(sample.visibleStations.find(s => s.stationIndex === index).opacity, 1);

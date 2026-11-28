@@ -16,9 +16,13 @@ for(const route of [base,resizeCourtyard(base,{width:240,height:568})])test(`man
   const autoplay=scrollToAutoplay(s,route);assert.ok(Math.abs(autoplayToScroll(autoplay,route)-s)<1e-11);
  }
  // Constant manual increments must not retain the old hold/transfer speed cliff.
- const steps=[];const lo=scrollAt(route,a.readStart+.001),hi=scrollAt(route,b.readEnd-.001),delta=(hi-lo)/3000;
- for(let s=lo;s<=hi;s+=delta){const t=chapterAt(scrollToStory(s,route)).peopleT,u=chapterAt(scrollToStory(s+1e-8,route)).peopleT;steps.push(new T.Vector3(...sampleCourtyard(route,t).position).distanceTo(new T.Vector3(...sampleCourtyard(route,u).position)));}
- assert.ok(steps.every(Number.isFinite),'manual mapping produced non-finite local speed');
+ const point=s=>new T.Vector3(...sampleCourtyard(route,chapterAt(scrollToStory(s,route)).peopleT).position);
+ for(const w of route.windows.slice(1,-1))for(const edge of [w.readStart,w.readEnd]){
+  const s=scrollAt(route,edge),epsilon=1e-7;
+  const incoming=point(s).sub(point(s-epsilon)),outgoing=point(s+epsilon).sub(point(s));
+  assert.ok(incoming.length()>0&&outgoing.length()>0);
+  assert.ok(incoming.distanceTo(outgoing)<.015*incoming.length(),`manual speed cliffs at ${s}`);
+ }
  const old=STORY_UNITS/TOTAL_UNITS;
  for(let i=0;i<=100;i++){const s=old*i/100;assert.ok(Math.abs(scrollToStory(s,route)-s*TOTAL_UNITS/28)<1e-12);}
  assert.equal(autoplayDuration(route),150+route.seconds+36+16);

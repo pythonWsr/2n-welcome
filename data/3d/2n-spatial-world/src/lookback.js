@@ -33,8 +33,17 @@ function sample(t,key,out){
  const h=shots[i+1].t-shots[i].t,u=(t-shots[i].t)/h,s=u*u,q=s*u,{points:p,tangents:m}=tracks[key];
  return out.set(0,0,0).addScaledVector(p[i],2*q-3*s+1).addScaledVector(m[i],(q-2*s+u)*h).addScaledVector(p[i+1],-2*q+3*s).addScaledVector(m[i+1],(q-s)*h);
 }
-const focus=new T.Vector3();
-export function lookbackPose(t,camera){t=T.MathUtils.clamp(t,0,1);sample(t,'p',camera.position);sample(t,'target',focus);camera.lookAt(focus);return {position:camera.position.toArray(),target:focus.toArray()};}
+const focus=new T.Vector3(),dollyAxis=new T.Vector3();
+export function lookbackPose(t,camera){
+ t=T.MathUtils.clamp(t,0,1);
+ sample(t,'p',camera.position);sample(t,'target',focus);
+ // Continue a small dolly along the sight line as the petals gather. The
+ // caption and the people courtyard keep their original arrival composition.
+ const pullback=6*T.MathUtils.smootherstep(t,.80,.874)*(1-T.MathUtils.smootherstep(t,.874,.96));
+ if(pullback>0)camera.position.addScaledVector(dollyAxis.subVectors(camera.position,focus).normalize(),pullback);
+ camera.lookAt(focus);
+ return {position:camera.position.toArray(),target:focus.toArray()};
+}
 const reading=new T.PerspectiveCamera();lookbackPose(1,reading);reading.updateMatrixWorld();
 export const readingQuaternion=reading.quaternion.clone();
 export const readingPoint=(x,y,z=-100,out=new T.Vector3())=>out.set(x,y,z).applyQuaternion(readingQuaternion).add(reading.position);

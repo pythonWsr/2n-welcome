@@ -49,3 +49,37 @@ html.loading-intro,html.loading-intro body{overflow:hidden;touch-action:pinch-zo
 .loading-log-panel ol{max-height:18svh;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0;margin:0;list-style:none;font:11px/1.65 ui-monospace,monospace;color:#aeb8c3;overflow-wrap:anywhere}
 .loading-log-panel li{padding:3px 0;border-top:1px solid #ffffff0d}
 @media(max-width:600px){#loading-details{display:block;margin:0;text-align:right}.loading-log-panel{bottom:calc(128px + env(safe-area-inset-bottom))}}
+
+html.gesture-playback{overscroll-behavior-y:none;}
+html.gesture-playback body{touch-action:pan-x pinch-zoom;}
+
+
+#echo-wordmark {
+  position: fixed;
+  top: min(calc(var(--scene-height) * .745), calc(var(--safe-height) - env(safe-area-inset-bottom) - 44px));
+  left: 50%;
+  width: clamp(88px, min(26vw, 16vh), 140px);
+  transform: translate(-50%, -50%) translateY(calc((1 - var(--echo-reveal, 0)) * 7px))
+    scale(calc(.95 + var(--echo-reveal, 0) * .05));
+  pointer-events: none;
+}
+#echo-wordmark img {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+@supports ((-webkit-mask-image: none) or (mask-image: none)) {
+  #echo-wordmark::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(108deg, transparent 44%, #dbeaff4d 50%, transparent 56%)
+      var(--echo-sheen, 100%) center / 280% 100% no-repeat;
+    -webkit-mask: url("/assets/road-story/echo-wordmark-silver.webp") center / contain no-repeat;
+    mask: url("/assets/road-story/echo-wordmark-silver.webp") center / contain no-repeat;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #echo-wordmark { transform: translate(-50%, -50%); }
+  #echo-wordmark::after { display: none; }
+}
