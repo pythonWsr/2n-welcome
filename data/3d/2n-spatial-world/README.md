@@ -1,26 +1,37 @@
 # 2n Spatial World
 
-面向中文玩家的 Florr 2n 公会全 3D 叙事：五境 → 同行与成员 → 工会历史 → 立体花瓣开放弧结尾。
+Florr 2n 工会的全 3D 叙事网站。使用 Three.js 和 Vite，以滚动串联五境、工会人物、三场工会故事和五瓣粒子结尾。项目永久免费、永不商业化、永不盈利。
 
-| 入口 | 地址 |
+## 在线体验
+
+| 线路 | 入口 |
 | --- | --- |
-| 主站 GitHub Pages | https://llhleo.github.io/2n-spatial-world/ |
-| 主站 Cloudflare | https://2n.llhleo.top/ |
-| 备用 EdgeOne | https://2n.edgeone.llhleo.top/ |
-| 备用 Vercel | https://2n-spatial-world.vercel.app/ |
-| Sites 迭代预览 | https://twon-dark-spatial-world.llhleo.chatgpt.site |
+| GitHub Pages（主站） | [打开网站](https://llhleo.github.io/2n-spatial-world/) |
+| Cloudflare Pages（主站） | [打开网站](https://2n.llhleo.top/) |
+| EdgeOne | [打开网站](https://2n.edgeone.llhleo.top/) |
+| Vercel | [打开网站](https://2n-spatial-world.vercel.app/) |
+| Sites 迭代预览 | [打开预览](https://twon-road-history-preview.llhleo.chatgpt.site/) |
 
-模型保留五家候选：Pages、Cloudflare、EdgeOne、Vercel、固定提交的 jsDelivr。每模型最多三路活动下载；赢家需通过解压、GLB、长度及 SHA-256 校验。jsDelivr 仅资源 CDN，没有完整网页。
+GLB 模型配置五个资源候选，每个模型最多三路并发。加载器校验解压后的 GLB 格式、长度和 SHA-256。jsDelivr 是资源 CDN，新提交已观测到超过其 50 MB 包体限制而返回 403。其余四个站点已通过模型抽样校验。
 
-## 开发与发布
+## 本地开发
 
-正式源为 `main`。Pages 工作流监听 main；Cloudflare 已改为 main 自动生产部署。EdgeOne 现有生产分支 `perf/free-mirrors-2026-10-07` 由 `sync-edgeone.yml` 从 main 快进同步，仍承担部署用途，不应删除。Vercel 的实际生产版本须结合平台状态和 release.json 核对。Sites 单独发布。
+```sh
+npm ci
+npm run dev
+node --test test/*.test.js tests/*.test.js
+npm run build
+```
 
-安装依赖后运行 `npm run dev`；检查 `node --test`；构建 `npm run build`。Pages 构建追加 `-- --base=/2n-spatial-world/`。不提交 dist、node_modules 或生成的传输目录。
+GitHub Pages 的子路径构建使用 `npm run build -- --base=/2n-spatial-world/`。提交源码和原始资产，构建输出和生成的模型传输目录由部署流程生成。
+
+## 发布与维护
+
+正式源为 `main`。GitHub Pages、Cloudflare Pages 和 Vercel 跟随主线发布。EdgeOne 由 Actions 将主线快进同步到生产分支 `perf/free-mirrors-2026-10-07`。Sites 单独发布。各平台的版本可通过 `release.json` 核对。
+
+WSR 同步工作流复用目标仓库的现有脚本，通过 PR 更新 `pythonWsr/2n-welcome` 的 `data/3d/2n-spatial-world/`。
 
 - [当前状态](PROJECT_STATUS.md) · [接续开发](CODEX_HANDOFF.md)
 - [托管与自动更新](docs/deployment/hosting-and-updates.md) · [文档索引](docs/README.md)
 - [人物资料](content/people.json) · [工会历史](content/history.json)
 - [仓库维护规则](docs/REPOSITORY_GUIDE.md)
-
-旧仓库 Llhleo/2n 不改动。保留原始模型、纹理、研究和历史记录；仅清理已被正式版本包含、且不再承担部署职责的分支。
