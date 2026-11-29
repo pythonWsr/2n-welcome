@@ -1,10 +1,10 @@
 # 当前项目状态
-更新：2026-10-10。
 
-PR #8 已合入 main；运行时发布提交 ec19d04bd50f66e79a3927594da28d463f818ed6。Pages发布工作流成功、Cloudflare部署成功、EdgeOne线上release.json同版、Vercel生产READY；详见部署记录。
+更新于 2026-11-29。
 
-已实现：五境、人物与同行、三幕工会历史、立体花瓣开放弧、末尾重播按钮。结尾最后一行 2n 已放大至手机约43–47px（上限52px）。工会历史阅读和结尾呼吸时保留实体模型深度写入，修正文字出现后内部面覆盖正面的错误。原 Sites 已发布 v74，同版放大字体及模型深度修正。
+- v36 已通过 [PR #21](https://github.com/Llhleo/2n-spatial-world/pull/21) 合入主线。五境之后进入同行与人物，再经过三段工会故事。结尾花瓣在停滑后持续流动，银箔 2ⁿ 随结尾时间线出现。
+- GitHub Pages、Cloudflare Pages、EdgeOne 和 Vercel 已确认部署 `8c613de`，四站的结尾字标一致。
+- WSR 已通过 [PR #99](https://github.com/pythonWsr/2n-welcome/pull/99) 自动同步，变更范围为 `data/3d/2n-spatial-world/`。
+- 发布验证覆盖 457 项测试和 GitHub Pages 子路径构建。四个模型站点通过抽样校验。jsDelivr 仍受包体限制。
 
-保留五家模型线路竞速、三路活动上限、高清资产、无损传输和长度/SHA256校验。完整检查295项通过，Pages子路径构建通过。真实iPhone Safari视觉和国内运营商测速尚未由本轮验证。
-
-部署源、各平台核对与分支清理边界：[托管说明](docs/deployment/hosting-and-updates.md)。过往状态完整保存在 docs/archive/2026-10-10-before-main/，不把历史的“禁止合main/Pages”当成本轮限制；用户本轮已明确授权。
+[托管与自动更新](docs/deployment/hosting-and-updates.md) · [历史状态归档](docs/archive/2026-10-10-before-main/)
