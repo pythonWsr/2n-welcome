@@ -1,3 +1,4 @@
+// Decode and reuse GLBs for terrain and close-up petals. Asset transport owns the mirror race.
 import {loadingDiagnostics} from './loading-diagnostics.js';
 // Shared bounded queue: avoid duplicate Golden Leaf downloads and unbounded
 // GLB/image decoding on Safari. Failed entries may be retried explicitly.

@@ -1,3 +1,4 @@
+// Sample the road-to-Echo camera and light paths, then animate the five-petal finish and wordmark cue.
 import * as T from 'three';
 import {PARTICLE_ENDING_SECONDS} from '../guild-next-route.js';
 import {sampleRoadCamera,smooth} from './path.js';

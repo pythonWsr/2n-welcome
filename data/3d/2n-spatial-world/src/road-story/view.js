@@ -1,3 +1,4 @@
+// Select the road, handoff, or ending view for the current chapter frame.
 import * as T from 'three';
 import {renderMemoryPreview} from '../guild-memory-preview.js';
 import {smooth,sampleRoadCamera} from './path.js';

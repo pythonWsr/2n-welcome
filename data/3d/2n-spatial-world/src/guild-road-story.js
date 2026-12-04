@@ -1,3 +1,4 @@
+// Own the three road scenes, their shared petal assets, and the handoff into Echo.
 import * as T from 'three';
 import {petalFrontQuaternion} from './petal-fronts.js';
 import {petalDisplayTexture} from './petal-display-texture.js';

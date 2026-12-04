@@ -19,7 +19,8 @@ scene.add(new T.HemisphereLight(0x8daba0,0x181b15,1.15));
 const key=new T.DirectionalLight(0xd7e4ca,2.2);key.position.set(110,85,125);scene.add(key);
 const fill=new T.DirectionalLight(0x6a8475,.65);fill.position.set(300,38,-90);scene.add(fill);
 
-const root='/assets/garden-study/';
+// Resolve from the study page so hosting under a repository subpath also works.
+const root=new URL('../../assets/garden-study/',document.baseURI).href;
 const gltf=new GLTFLoader(),textures=new T.TextureLoader();
 const height=(x,z)=>-40+2.4*Math.sin(x*.027+z*.019)+1.3*Math.cos(z*.045-x*.016);
 function terrain(diffuse,normal){
