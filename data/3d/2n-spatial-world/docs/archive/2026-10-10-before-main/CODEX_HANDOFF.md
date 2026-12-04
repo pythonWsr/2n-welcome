@@ -2,7 +2,7 @@
 
 ## 2026-10-07 结尾开放弧接续
 
-参见 [结尾右侧开放弧](docs/2026-10-07-ending-open-arc.md)。`feature/ending-open-arc` 基于最新 perf 分支，保留加载与托管配置；只改结尾落位路径，原三幕及镜头不变。本轮不合 main、不推公开生产分支，原 Sites 单独部署。后续发布必须继续先读下方部署指示，不能以此视觉更新宣称四站同步。
+参见 [结尾右侧开放弧](../development/2026-10-07-ending-open-arc.md)。`feature/ending-open-arc` 基于最新 perf 分支，保留加载与托管配置；只改结尾落位路径，原三幕及镜头不变。本轮不合 main、不推公开生产分支，原 Sites 单独部署。后续发布必须继续先读下方部署指示，不能以此视觉更新宣称四站同步。
 
 ## 2026-10-07 加载与部署优先交接
 
@@ -19,10 +19,10 @@
 
 最新优先：读取 docs/2026-10-06-glide-chain-date.md。已根据手机反馈调整镜头缓慢掠行、连续长链和日期主导排版。以下旧记录仅作背景。
 
-优先读取 [花瓣记忆廊预览记录](docs/2026-10-06-memory-corridor-preview.md)。新构图已部署专用 `?historyPreview=1` 入口；先等待构图反馈，再继续三幕连续动画。不要将本阶段称为完整36秒故事已完成。方案与计划在 `docs/superpowers/`，旧主入口暂时保留。
+优先读取 [花瓣记忆廊预览记录](../development/2026-10-06-memory-corridor-preview.md)。新构图已部署专用 `?historyPreview=1` 入口；先等待构图反馈，再继续三幕连续动画。不要将本阶段称为完整36秒故事已完成。方案与计划在 `docs/superpowers/`，旧主入口暂时保留。
 
 
-当前原 Sites 已发布工会历史三站，先读 [发布记录](docs/2026-10-05-guild-history-release.md) 和 [项目状态](PROJECT_STATUS.md)。从 GitHub 开发分支 `experiment/lookback-v2` 接续，不使用旧本地 v49 源码覆盖已完成内容。
+当前原 Sites 已发布工会历史三站，先读 [发布记录](../development/2026-10-05-guild-history-release.md) 和 [项目状态](PROJECT_STATUS.md)。从 GitHub 开发分支 `experiment/lookback-v2` 接续，不使用旧本地 v49 源码覆盖已完成内容。
 
 1. 已完成三段批准历史，独立编辑 `content/history.json`；人物仍编辑 `content/people.json`。不补造历史事实。规格与计划在 `docs/superpowers/`。
 2. 核心代码：`guild-history-data.js`（校验）、`guild-history-route.js`（31 秒可逆采样）、`guild-history-view.js`（三站文字/局部暗底/字体重试）、`guild-history-font.js`（延迟字体）；共用控制器在 `people-story.js` 与 `main.js`。

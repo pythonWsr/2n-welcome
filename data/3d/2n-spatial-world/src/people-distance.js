@@ -1,3 +1,4 @@
+// Map physical scroll distance to people chapter time so reading stops and transitions share one route.
 import {sampleCourtyardView} from './people-courtyard.js';
 const tables=new WeakMap();
 const clamp=t=>Math.max(0,Math.min(1,t));

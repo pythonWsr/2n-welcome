@@ -1,3 +1,4 @@
+// Generate lossless model payloads, immutable mirror descriptors, and the deployed commit marker.
 import {readFileSync,writeFileSync,mkdirSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {gzipSync,gunzipSync} from 'node:zlib';

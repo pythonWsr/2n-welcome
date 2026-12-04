@@ -25,7 +25,7 @@ node --test test/*.test.js tests/*.test.js
 npm run build
 ```
 
-GitHub Pages 的子路径构建使用 `npm run build -- --base=/2n-spatial-world/`。提交源码和原始资产，构建输出和生成的模型传输目录由部署流程生成。
+GitHub Pages 的子路径构建使用 `npm run build -- --base=/2n-spatial-world/`。部署流程从源码和原始资产生成 `dist/` 和模型传输文件。早期雕塑和 Garden 样板用 `npm run build:studies` 单独构建，详见[研究页面说明](studies/README.md)。
 
 ## 发布与维护
 
@@ -36,4 +36,4 @@ WSR 同步工作流复用目标仓库的现有脚本，通过 PR 更新 `pythonW
 - [当前状态](PROJECT_STATUS.md) · [接续开发](CODEX_HANDOFF.md)
 - [托管与自动更新](docs/deployment/hosting-and-updates.md) · [文档索引](docs/README.md)
 - [人物资料](content/people.json) · [工会历史](content/history.json)
-- [仓库维护规则](docs/REPOSITORY_GUIDE.md)
+- [文件与模块地图](docs/REPOSITORY_GUIDE.md) · [Agent 维护入口](AGENTS.md) · [历史归档](docs/archive/README.md)

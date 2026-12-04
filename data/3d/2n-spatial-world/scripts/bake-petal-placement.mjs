@@ -1,3 +1,4 @@
+// Precompute the exact desktop/mobile petal placement using the runtime terrain and placement routines.
 import {writeFileSync} from 'node:fs';
 import {readPetalGeometry} from './petal-geometry.mjs';
 import {serializePlacement} from '../src/placement-cache.js';

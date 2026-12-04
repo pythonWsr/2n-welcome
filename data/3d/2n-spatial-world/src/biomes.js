@@ -1,3 +1,4 @@
+// Assemble the five regions in one world coordinate system and expose their preload/update state.
 import {worldHeight} from './world-surface.js';
 import {createOceanGround,createOceanPetalsAsync,loadOceanPetals,coastalColor,createCoastSandAsync} from './ocean-production.js';
 import {createJungleGround,createJunglePetalsAsync,loadJunglePetals} from './jungle-production.js';

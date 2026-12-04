@@ -12,10 +12,10 @@
 - 当前加载优化发布分支：`perf/free-mirrors-2026-10-07`；历史视觉开发记录另见交接文件
 - 当前进展：[PROJECT_STATUS.md](PROJECT_STATUS.md)
 - 接续工作：[CODEX_HANDOFF.md](CODEX_HANDOFF.md)
-- 编辑人物姓名、职务和介绍：[content/people.json](content/people.json)，规则见 [content/README.md](content/README.md)
-- 公会故事设计（已确认；真实事件尚未接入）：[故事方案](docs/2026-10-05-guild-story-proposal.md)
-- 当前预览：[Sites v49 独立结尾](docs/2026-10-05-guild-closure-v49.md)
-- 发布记录：[2026-10-05 Pages 发布](docs/2026-10-05-pages-release.md)
+- 编辑人物姓名、职务和介绍：[content/people.json](../../../content/people.json)，规则见 [content/README.md](../../../content/README.md)
+- 公会故事设计（已确认；真实事件尚未接入）：[故事方案](../development/2026-10-05-guild-story-proposal.md)
+- 当前预览：[Sites v49 独立结尾](../development/2026-10-05-guild-closure-v49.md)
+- 发布记录：[2026-10-05 Pages 发布](../development/2026-10-05-pages-release.md)
 - 仓库维护规则：[仓库指南](docs/REPOSITORY_GUIDE.md)
 - 文档目录：[docs/README.md](docs/README.md)
 

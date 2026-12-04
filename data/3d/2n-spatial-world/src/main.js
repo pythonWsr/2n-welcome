@@ -1,3 +1,4 @@
+// Browser entry: coordinate scene readiness, the shared camera, and chapter input.
 import {createFiveRealmEcho,echoWordmarkCue,ECHO_LIGHTS_FINISH} from './road-story/echo.js';
 import {createGuildRoadStory} from './guild-road-story.js';
 import {renderRoadStory} from './road-story/view.js';
@@ -50,6 +51,7 @@ if (renderer) {
   const memoryPreview=new URLSearchParams(location.search).get('historyPreview')==='1';
   const supportsParticleEnding=particleEndingEnabled(location.search,renderer.extensions.has('EXT_color_buffer_float'));
   const endingMode=new URLSearchParams(location.search).get('ending');
+  // Echo is the default ending. Explicit preview modes and readiness still use the older paths.
   const useEcho=endingMode!=='legacy'&&endingMode!=='classic'&&!memoryPreview;
   const particleEnding=useEcho||supportsParticleEnding;
   const roads=createGuildRoadStory({historyRecords:historyRecords.events});scene.add(roads.group);
@@ -311,6 +313,7 @@ if (renderer) {
     scrollTo({top:0,behavior:'instant'});replayButton.hidden=true;
   });
   attachIntroInput(window,()=>introLocked,()=>{});
+  // Resolve input ownership before sampling a camera pose and rendering the chapter.
   function frame(now) {
     const elapsed = Math.max(0, (now-previous)/1000); previous=now;
     const dt = Math.min(.05, elapsed);

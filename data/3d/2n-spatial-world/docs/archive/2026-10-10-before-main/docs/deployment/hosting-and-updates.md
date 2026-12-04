@@ -46,4 +46,4 @@ Sites 不是上述五家之一；更新 GitHub 不会自动更新 Sites，若仍
 ## 新版本验收记录应包含
 Git SHA、分支、4站release.json、各平台成功部署依据、模型/CORS校验结果、jsDelivr固定commit、iPhone实测是否完成。当前271项检查及构建通过；CF、EdgeOne、Vercel、Pages已验证1f508c5，EdgeOne与Pages的41模型全部下载校验通过。这些是最近运行时版本验收，不能替代未来main发布后的复核。
 
-更多历史部署记录见 [free-mirrors.md](free-mirrors.md)，旧记录按时间阅读，以本文件的当前说明为准。
+更多历史部署记录见 [free-mirrors.md](../../../development/deployment/free-mirrors.md)，旧记录按时间阅读，以本文件的当前说明为准。
