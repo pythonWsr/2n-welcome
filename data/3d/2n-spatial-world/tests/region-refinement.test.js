@@ -46,5 +46,5 @@ test('all actual Compass instances touch the rendered Jungle surface',()=>{
  const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.BufferAttribute(values,3));
  const world=createJunglePetals({compass:{geometry,material:new T.MeshStandardMaterial()}},true,['compass']),m=new T.Matrix4(),v=new T.Vector3();let total=0;
  for(const batch of world.children)for(let i=0;i<batch.count;i++){total++;batch.getMatrixAt(i,m);let contact=Infinity;for(let k=0;k<a.count;k++){v.fromBufferAttribute(geometry.attributes.position,k).applyMatrix4(m);contact=Math.min(contact,v.y-jungleSurface(v.x,v.z));}assert.ok(Math.abs(contact+.05)<.002);}
- assert.equal(total,42);
+ assert.equal(total,57);
 });

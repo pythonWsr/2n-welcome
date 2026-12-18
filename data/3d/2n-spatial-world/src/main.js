@@ -33,6 +33,7 @@ import { atmosphere } from './atmosphere.js';
 import {stableViewport,scrollProgress} from './viewport.js';
 import {createRevealLight} from './reveal-light.js';
 import {createBiomes,prepareBiomePetals} from './biomes.js';
+import {createBiomePetalCatalog} from './biome-petal-catalog.js';
 
 const HERO_END=6/28, DESERT_END=14/28, OCEAN_END=20/28, JUNGLE_END=24/28;
 
@@ -83,6 +84,7 @@ if (renderer) {
   const revealRig=createRevealLight(scene);
   const atmosphereRig=atmosphere(scene, matchMedia('(max-width: 700px)').matches);
   const world=createBiomes(scene,matchMedia('(max-width: 700px)').matches);
+  const petalCatalog=createBiomePetalCatalog(scene);
   const companionship=createCompanionship(scene);scene.add(companionship.group);
   const flowers=createMapFlowers();scene.add(flowers.group);
   world.onAssetPrepared=(mesh,kind,name)=>{if(mesh.material.map)renderer.initTexture(mesh.material.map);companionship.install(mesh,kind,name);};
@@ -471,6 +473,8 @@ if (renderer) {
     atmosphereRig.update(camera,heroProgress,revealRig.update(progress,camera,reduced.matches),reduced.matches?0:Math.min(.25,elapsed));
     if(heroProgress>.72)world.prepare();
     world.update(camera,worldProgress);
+    const catalogScene=gpuReady&&!memoryPreview&&!closing&&chapter.chapter!=='people';
+    petalCatalog.update(camera,catalogScene,catalogScene&&worldProgress>0);
     const departureCamera=closing?camera.clone():null;
     if(departureCamera){departureCamera.position.fromArray(state.entryPose.position);departureCamera.up.fromArray(state.entryPose.up);departureCamera.lookAt(...state.entryPose.target);departureCamera.updateMatrixWorld();}
     companionship.update(returnProgress,reduced.matches?0:dt,peopleProgress,peopleRoute,closing?{camera:departureCamera}:null);
@@ -515,6 +519,7 @@ if (renderer) {
     canvas.dataset.gardenAssets=world.gardenStatus;
     canvas.dataset.oceanPetals=world.oceanPetalStatus;
     canvas.dataset.desertPetals=world.desertPetalStatus;
+    canvas.dataset.catalogPetals=String(petalCatalog.loadedCount);
     const counts=world.loading.counts;
     loading.hidden=!introLocked;
     autoplayButton.hidden=introLocked||inNext;

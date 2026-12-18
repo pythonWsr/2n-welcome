@@ -2,7 +2,7 @@ import {worldHeight,desertSurface} from './world-surface.js';
 import {restoreBakedPetals} from './placement-cache.js';
 import {gardenPose} from './garden-path.js';
 import {motionPath} from './motion-path.js';
-import {petalPlacementSteps,finishSteps,runSteps} from './petal-placement.js';
+import {petalPlacementSteps,finishSteps,runSteps,scatterPetalPatches,petalSectorCount} from './petal-placement.js';
 import {desertGroundColor} from './desert-production.js';
 import {loadPetalCatalog} from './petal-loader.js';
 import * as T from 'three';
@@ -41,18 +41,26 @@ export function createOceanGround(){
  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setAttribute('color',new T.Float32BufferAttribute(c,3));geo.setIndex(idx);geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
  const mesh=new T.Mesh(geo,createGroundMaterial());mesh.name='florr-ocean-ground';return mesh;
 }
-export const OCEAN_POPULATION={pearl:[100,140],shell:[100,140],starfish:[100,140]};
+export const OCEAN_POPULATION={pearl:[126,174],shell:[126,174],starfish:[126,174]};
+const oceanPockets=[
+ [[480,-29,21,30],[520,21,35,28],[564,-28,31,30],[582,77,29,24],[536,-87,23,20]],
+ [[611,-53,27,32],[643,9,28,35],[663,62,25,33],[699,-31,31,21],[662,-89,28,16]],
+ [[727,48,26,39],[758,-9,36,26],[786,-63,30,28],[819,34,24,35],[805,87,25,17]],
+];
+let oceanPositions,coastPositions;
+const coastPopulation={sand:[22,32]};
 export function* oceanPetalSteps(catalog,mobile,names=Object.keys(OCEAN_POPULATION)){
  const group=new T.Group();group.name='florr-ocean-petals';const dummy=new T.Object3D(),v=new T.Vector3();
+ oceanPositions??=scatterPetalPatches('ocean',oceanPockets,OCEAN_POPULATION,4);
  for(const [name,counts] of Object.entries(OCEAN_POPULATION)){
   if(!names.includes(name))continue;
   const asset=catalog[name];if(!asset)throw new Error(`Missing Ocean petal ${name}`);
   asset.geometry.computeBoundingBox();const natural=Math.max(...asset.geometry.boundingBox.getSize(v).toArray());const n=counts[mobile?0:1];
   for(let zone=0;zone<3;zone++){
-   const count=Math.floor((n+2-zone)/3),batch=new T.InstancedMesh(asset.geometry,asset.material,count);batch.name=`ocean-${name}-${zone}`;
+   const count=petalSectorCount(n,zone,3),batch=new T.InstancedMesh(asset.geometry,asset.material,count);batch.name=`ocean-${name}-${zone}`;
    for(let i=0;i<count;i++){
     const seed=(i+1)*57+zone*347+Object.keys(OCEAN_POPULATION).indexOf(name)*173;
-    const x=zone===0?470+hash(seed+1)*148:clamp(551+zone*115+(hash(seed+1)-.5)*68+(i%3)*10,524,843),z=clamp([-74,-25,29,79][i%4]+(hash(seed+2)-.5)*44,-110,120);
+    const {x,z}=oceanPositions[name][zone][i];
     const width=(name==='pearl'?3.1:name==='shell'?4.4:4.1)*(.82+hash(seed+3)*.30),size=width/natural;
     // Front normal stays readable for Shell/Pearl; full local-face rotation
     // varies their silhouettes without turning every shell onto its edge.
@@ -85,7 +93,8 @@ export function oceanPose(t,camera,portrait=false){
  camera.position.fromArray(state.position);camera.lookAt(new T.Vector3(...state.target));return state;
 }
 export function* coastSandSteps(asset,mobile){
- return yield* petalPlacementSteps(asset,mobile?18:26,3.4,i=>{const s=i*71+401;return {x:448+hash(s)*70,z:[-79,-32,26,76][i%4]+(hash(s+1)-.5)*32,scale:.85+hash(s+2)*.3,pitch:-.65-hash(s+3)*.7,yaw:-Math.PI/2+(hash(s+4)-.5),roll:(hash(s+5)-.5)*.2};},oceanSurface,'coast-sand-petals',.07);
+ coastPositions??=scatterPetalPatches('ocean',[[[461,-59,11,26],[483,30,23,28],[497,-14,17,19],[503,71,12,24]]],coastPopulation,3.5).sand[0];
+ return yield* petalPlacementSteps(asset,coastPopulation.sand[mobile?0:1],3.4,i=>{const s=i*71+401;return {...coastPositions[i],scale:.85+hash(s+2)*.3,pitch:-.65-hash(s+3)*.7,yaw:-Math.PI/2+(hash(s+4)-.5),roll:(hash(s+5)-.5)*.2};},oceanSurface,'coast-sand-petals',.07);
 }
 export const createCoastSand=(...args)=>finishSteps(coastSandSteps(...args));
 export const createCoastSandAsync=(asset,mobile)=>Promise.resolve(restoreBakedPetals('coast',mobile,{sand:asset})||runSteps(coastSandSteps(asset,mobile)));

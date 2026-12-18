@@ -5,7 +5,7 @@ import {worldHeight} from './world-surface.js';
 import {coastalColor,oceanPose} from './ocean-production.js';
 import {loadPetalCatalog} from './petal-loader.js';
 import {motionPath} from './motion-path.js';
-import {petalPlacementSteps,finishSteps,runSteps} from './petal-placement.js';
+import {petalPlacementSteps,finishSteps,runSteps,scatterPetalPatches,petalSectorCount} from './petal-placement.js';
 const X0=900,X1=1280,Z0=-365,Z1=330,NX=80,NZ=68;
 const hash=n=>{const v=Math.sin(n*117.31+7.2)*43758.5453;return v-Math.floor(v);};
 export function jungleSurface(x,z){
@@ -25,15 +25,20 @@ export function createRegionGround(X0,X1,name){
  geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3));geometry.setAttribute('color',new T.Float32BufferAttribute(colors,3));geometry.setAttribute('normal',new T.Float32BufferAttribute(normals,3));geometry.setIndex(indices);
  const mesh=new T.Mesh(geometry,createGroundMaterial());mesh.name=name;return mesh;
 }
-export const JUNGLE_POPULATION={peas:[78,108],tomato:[64,88],bur:[56,78],goldenleaf:[12,16],rock:[12,16],compass:[42,60]};
+export const JUNGLE_POPULATION={peas:[101,140],tomato:[82,112],bur:[72,99],goldenleaf:[12,16],rock:[12,16],compass:[57,81]};
+const junglePockets=[
+ [[850,-41,21,29],[874,31,33,33],[910,-9,30,24],[903,74,23,30],[926,-73,24,23]],
+ [[950,-49,32,27],[987,19,35,29],[1006,63,22,30],[1042,-23,31,34],[1021,-93,27,19]],
+ [[1091,34,34,35],[1105,-62,29,38],[1142,-14,41,29],[1177,56,31,36],[1211,-31,26,28]],
+];
+let junglePositions;
 export function* junglePetalSteps(catalog,mobile,names=Object.keys(JUNGLE_POPULATION)){
  const group=new T.Group();group.name='florr-jungle-petals';
+ junglePositions??=scatterPetalPatches('jungle',junglePockets,JUNGLE_POPULATION,3.65);
  for(const [species,counts] of Object.entries(JUNGLE_POPULATION)){
   if(!names.includes(species)||!catalog[species])continue;const index=Object.keys(JUNGLE_POPULATION).indexOf(species),total=counts[mobile?0:1];
-  for(let zone=0;zone<3;zone++){const n=Math.floor((total+2-zone)/3);group.add(yield* petalPlacementSteps(catalog[species],n,species==='tomato'?3.1:species==='bur'?3.3:species==='goldenleaf'?2.7:species==='rock'?3.1:species==='compass'?3.6:4.0,i=>{
-   // Overlapping scatter ranges cover the camera's entire middle journey.
-   // Retain the early entry population so Jungle is readable from Ocean.
-   const key=i*67+zone*317+index*191;return {x:zone===0?828+hash(key+1)*100:zone===1?922+hash(key+1)*170:1045+hash(key+1)*178,z:[-88,-43,9,53,93][i%5]+(hash(key+2)-.5)*40,scale:.8+hash(key+3)*.4,pitch:i%5===0?-1.4:-.55-hash(key+4)*.5,yaw:-Math.PI/2+(hash(key+5)-.5)*1.0,roll:(hash(key+6)-.5)*.28};
+  for(let zone=0;zone<3;zone++){const n=petalSectorCount(total,zone,3);group.add(yield* petalPlacementSteps(catalog[species],n,species==='tomato'?3.1:species==='bur'?3.3:species==='goldenleaf'?2.7:species==='rock'?3.1:species==='compass'?3.6:4.0,i=>{
+   const key=i*67+zone*317+index*191;return {...junglePositions[species][zone][i],scale:.8+hash(key+3)*.4,pitch:i%5===0?-1.4:-.55-hash(key+4)*.5,yaw:-Math.PI/2+(hash(key+5)-.5)*1.0,roll:(hash(key+6)-.5)*.28};
   },jungleSurface,`jungle-${species}-${zone}`));}
  }
  return group;
