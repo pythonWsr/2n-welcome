@@ -1,6 +1,6 @@
 import {loadPetalCatalog} from './petal-loader.js';
 import * as T from 'three';
-import {finishSteps,runSteps} from './petal-placement.js';
+import {finishSteps,runSteps,scatterPetalPatches,petalSectorCount} from './petal-placement.js';
 import {restoreBakedPetals} from './placement-cache.js';
 
 // Broken color blocks follow world coordinates, so terrain spans stay seamless.
@@ -29,12 +29,16 @@ export function desertGroundColor(x,z){
   return color;
 }
 
-const POPULATION={
-  cactus:[68,94],sand:[68,94],stick:[27,40],
-  pincer:[26,38],iris:[23,28],goldenleaf:[4,6]
+const DUNE_POPULATION={
+  cactus:[82,112],sand:[91,129],stick:[35,49],pincer:[34,48],iris:[30,40],
 };
-const X_CLEARINGS=[[326,343,354],[370,383,396],[413,427,437]];
-const Z_CLEARINGS=[-116,-76,-35,8,52,97,130];
+const POPULATION={...DUNE_POPULATION,goldenleaf:[4,6]};
+const dunePockets=[
+  [[326,-96,14,33],[345,-64,15,23],[327,-20,14,19],[350,7,13,24],[333,66,15,25],[352,112,11,23],[321,-35,9,13],[349,-38,12,15]],
+  [[374,-110,17,21],[393,-74,12,29],[379,-30,16,25],[397,12,11,29],[373,44,13,26],[389,97,16,36],[366,-47,11,16],[398,-36,12,15]],
+  [[419,-92,14,33],[434,-54,12,22],[412,-19,12,23],[434,11,12,26],[414,60,14,25],[434,102,12,33],[416,-40,15,18],[437,-31,9,13]],
+];
+let dunePositions;
 const scatter=(n)=>{const v=Math.sin(n*91.17+5.4)*43758.5453;return v-Math.floor(v);};
 function* surfaceContact(height,x,z,geometry,quaternion,size){
  const positions=geometry.getAttribute('position');let support=-Infinity;
@@ -49,6 +53,7 @@ export function* desertPetalSteps(height,mobile,catalog,names=Object.keys(POPULA
   // batched by species; never replace them with procedural stand-ins.
   const group=new T.Group();group.name='florr-desert';
   if(!catalog)return group;
+  dunePositions??=scatterPetalPatches('desert',dunePockets,DUNE_POPULATION,3.25);
   for(const [species,[phoneCount,desktopCount]] of Object.entries(POPULATION)){
     if(!names.includes(species))continue;
     const name=species,count=mobile?phoneCount:desktopCount;
@@ -63,10 +68,13 @@ export function* desertPetalSteps(height,mobile,catalog,names=Object.keys(POPULA
     const sectors=name==='goldenleaf'?1:3;
     const dummy=new T.Object3D();
     for(let sector=0;sector<sectors;sector++){
-      const instances=Math.floor((count+2-sector)/3);
+      const instances=petalSectorCount(count,sector,3);
       for(let band=0;band<(name==='goldenleaf'?1:3);band++){
       const selected=name==='goldenleaf'?Array.from({length:count},(_,i)=>i):
-        Array.from({length:instances},(_,i)=>i).filter(i=>Math.min(2,Math.floor((Math.floor(i/3)%7)/2))===band);
+        Array.from({length:instances},(_,i)=>i).filter(i=>{
+          const {z}=dunePositions[name][sector][i];
+          return (z< -43?0:z<43?1:2)===band;
+        });
       if(!selected.length)continue;
       const batch=new T.InstancedMesh(asset.geometry,asset.material.clone(),selected.length);
       batch.name=`${family.name}-sector-${sector}-${band}`;
@@ -74,9 +82,9 @@ export function* desertPetalSteps(height,mobile,catalog,names=Object.keys(POPULA
         const i=selected[slot];
         const key=(i+1)*43+Object.keys(POPULATION).indexOf(name)*139+sector*219;
         const x=name==='goldenleaf'?[320,326,332,339,325,340][i]+scatter(key)*2:
-          T.MathUtils.clamp(X_CLEARINGS[sector][i%3]+(scatter(key+1)-.5)*15,310,446);
+          dunePositions[name][sector][i].x;
         const z=name==='goldenleaf'?[-45,-40,-34,-26,-53,-25][i]:
-          T.MathUtils.clamp(Z_CLEARINGS[Math.floor(i/3)%7]+(scatter(key+2)-.5)*31,-147,145);
+          dunePositions[name][sector][i].z;
         const width=name==='iris'?1.9:name==='goldenleaf'?2.85:
           (name==='cactus'||name==='sand'?3.8:3.0);
         const size=width*(.88+scatter(key+3)*.22)/natural;

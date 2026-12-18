@@ -42,7 +42,7 @@ test('only Cactus and Sand petals occupy Desert when optional models are absent'
   const matrix=new T.Matrix4(),position=new T.Vector3(),scale=new T.Vector3();
   for(const family of desert.children){
     assert.ok(['desert-cactus-petal','desert-sand-petal'].includes(family.name));
-    assert.equal(family.children.reduce((n,b)=>n+b.count,0),68);
+    assert.equal(family.children.reduce((n,b)=>n+b.count,0),family.name==='desert-cactus-petal'?82:91);
     const locations=[];
     for(const batch of family.children)for(let i=0;i<batch.count;i++){
       batch.getMatrixAt(i,matrix);matrix.decompose(position,new T.Quaternion(),scale);
@@ -156,7 +156,7 @@ test('travel remains available while Garden or Desert resources load',()=>{
 test('user-made Stick, Pincer and Iris add distinct Desert layers',()=>{
   const names=['cactus','sand','stick','pincer','iris','goldenleaf'];
   const catalog=Object.fromEntries(names.map(name=>[name,new T.Mesh(new T.BoxGeometry(.1,.07,.03),new T.MeshStandardMaterial())]));
-  for(const [mobile,counts] of [[true,[68,68,27,26,23,4]],[false,[94,94,40,38,28,6]]]){
+  for(const [mobile,counts] of [[true,[82,91,35,34,30,4]],[false,[112,129,49,48,40,6]]]){
     const group=createDesertProduction(groundHeight,mobile,catalog);
     assert.deepEqual(group.children.map(child=>child.name),names.map(name=>`desert-${name}-petal`));
     assert.deepEqual(group.children.map(f=>f.children.reduce((n,b)=>n+b.count,0)),counts);
@@ -205,10 +205,10 @@ test('every new Desert type remains in the mobile camera at the final shot',()=>
   }
 });
 
-test('Desert reaches Garden-like population without making Golden Leaf a deep-Desert species',()=>{
+test('Desert supports denser dunes without making Golden Leaf a deep-Desert species',()=>{
   const names=['cactus','sand','stick','pincer','iris','goldenleaf'];
   const catalog=Object.fromEntries(names.map(name=>[name,new T.Mesh(new T.BoxGeometry(.1,.07,.03),new T.MeshStandardMaterial())]));
-  for(const [mobile,want] of [[true,216],[false,300]]){
+  for(const [mobile,want] of [[true,276],[false,384]]){
     const group=createDesertProduction(groundHeight,mobile,catalog);
     assert.equal(group.children.reduce((total,family)=>total+family.children.reduce((n,b)=>n+b.count,0),0),want);
     const gold=group.getObjectByName('desert-goldenleaf-petal');

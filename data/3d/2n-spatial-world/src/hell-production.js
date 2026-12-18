@@ -2,11 +2,18 @@ import * as T from 'three';
 import {restoreBakedPetals} from './placement-cache.js';
 import {worldHeight} from './world-surface.js';
 import {jungleSurface,junglePose,createRegionGround} from './jungle-production.js';
-import {petalPlacementSteps,finishSteps,runSteps} from './petal-placement.js';
+import {petalPlacementSteps,finishSteps,runSteps,scatterPetalPatches,petalSectorCount} from './petal-placement.js';
 import {loadPetalCatalog} from './petal-loader.js';
 import {motionPath} from './motion-path.js';
 const hash=n=>{const a=Math.sin(n*89.17+41.3)*43758.5453;return a-Math.floor(a);};
-export const HELL_POPULATION={darkmark:[120,168],corruption:[96,132]};
+export const HELL_POPULATION={darkmark:[196,272],corruption:[168,228]};
+const helPockets=[
+ [[1332,-52,22,29],[1360,16,29,31],[1390,-11,26,22],[1377,74,22,35],[1400,-88,21,18]],
+ [[1425,37,27,33],[1456,-29,33,28],[1484,3,24,29],[1437,-86,26,18],[1483,77,23,26]],
+ [[1507,-49,30,28],[1541,11,30,28],[1567,56,23,36],[1573,-25,23,26],[1543,-90,21,20]],
+ [[1601,-61,24,25],[1614,13,31,28],[1643,54,22,25],[1676,-13,24,32],[1655,-79,20,19]],
+];
+let helPositions;
 export function createHellGround(){
  const ground=createRegionGround(1280,1740,'florr-hell-ground');
  // Add a closed static body below the original top. Do not touch top vertices,
@@ -32,22 +39,18 @@ export function hellSurface(x,z){
 }
 export function* hellPetalSteps(catalog,mobile,names=Object.keys(HELL_POPULATION)){
  const group=new T.Group();group.name='florr-hell-petals';
+ helPositions??=scatterPetalPatches('hel',helPockets,HELL_POPULATION,3.65);
  for(const [species,counts] of Object.entries(HELL_POPULATION)){
   if(!names.includes(species)||!catalog[species])continue;
   const total=counts[mobile?0:1],speciesIndex=species==='darkmark'?0:1;
-  for(let zone=0;zone<3;zone++){
-   const count=Math.floor((total+2-zone)/3);
+  for(let zone=0;zone<helPockets.length;zone++){
+   const count=petalSectorCount(total,zone,helPockets.length);
+   const label=zone===helPockets.length-1?'exit':zone;
    group.add(yield* petalPlacementSteps(catalog[species],count,species==='darkmark'?3.9:3.4,i=>{
     const key=i*67+zone*337+speciesIndex*197;
-    return {x:1316+zone*91+hash(key+1)*87,z:[-86,-42,5,51,94][i%5]+(hash(key+2)-.5)*38,scale:.8+hash(key+3)*.4,pitch:i%6===0?-1.42:-.60-hash(key+4)*.47,yaw:-Math.PI/2+(hash(key+5)-.5)*.8,roll:(hash(key+6)-.5)*.25};
-   },hellSurface,`hell-${species}-${zone}`));
+    return {...helPositions[species][zone][i],scale:.8+hash(key+3)*.4,pitch:i%6===0?-1.42:-.60-hash(key+4)*.47,yaw:-Math.PI/2+(hash(key+5)-.5)*.8,roll:(hash(key+6)-.5)*.25};
+   },hellSurface,`hell-${species}-${label}`));
   }
-  // Populate the exit corridor as well, without redistributing the established
-  // forward terrain. The return initially still looks beyond the third zone.
-  group.add(yield* petalPlacementSteps(catalog[species],mobile?36:48,species==='darkmark'?3.9:3.4,i=>{
-   const key=i*83+speciesIndex*271;
-   return {x:1580+hash(key+1)*112,z:-76+hash(key+2)*160,scale:.8+hash(key+3)*.4,pitch:-.6-hash(key+4)*.47,yaw:-Math.PI/2+(hash(key+5)-.5)*.8,roll:(hash(key+6)-.5)*.25};
-  },hellSurface,`hell-${species}-exit`));
  }
  return group;
 }
