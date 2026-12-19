@@ -56,14 +56,35 @@ jobs:
           git commit -m "chore(3d): rebuild spatial world [skip ci]"
           git push origin HEAD:$BRANCH_NAME --force
           
-          # 创建 PR
-          echo "Creating Pull Request..."
-          gh pr create \
+          PR_URL=$(gh pr create \
             --title "chore(3d): 自动构建更新 [skip ci]" \
             --body "由 GitHub Actions 自动生成的 3D 构建产物" \
             --base main \
-            --head "$BRANCH_NAME"
-            
-          # 开启 Auto-merge (Squash) 并自动删除分支
-          echo "Enabling auto-merge..."
-          gh pr merge "$BRANCH_NAME" --auto --squash --delete-branch
+            --head "$BRANCH_NAME")
+          echo "$PR_URL" >> "$GITHUB_STEP_SUMMARY"
+          # Try the normal squash merge first. GitHub rejects --auto for a ready PR.
+          # Never bypass required checks/reviews or merge an unexpected head.
+          EXPECTED_HEAD=$(git rev-parse HEAD)
+          for attempt in 1 2 3 4; do
+            if gh pr merge "$PR_URL" --squash --delete-branch --match-head-commit "$EXPECTED_HEAD"; then
+              exit 0
+            fi
+            if meta=$(gh pr view "$PR_URL" --json state,headRefOid,mergeStateStatus,autoMergeRequest \
+              --jq '[.state, .headRefOid, .mergeStateStatus, (.autoMergeRequest != null)] | @tsv'); then
+              read -r state head merge_state auto_enabled <<< "$meta"
+              if [[ "$head" != "$EXPECTED_HEAD" || "$state" == CLOSED ]]; then
+                echo "Refusing to merge an unexpected or closed PR: $PR_URL" >&2
+                exit 1
+              fi
+              if [[ "$state" == MERGED || "$auto_enabled" == true ]]; then
+                exit 0
+              fi
+              if [[ "$merge_state" == BLOCKED ]] &&
+                gh pr merge "$PR_URL" --auto --squash --delete-branch --match-head-commit "$EXPECTED_HEAD"; then
+                exit 0
+              fi
+            fi
+            if [[ "$attempt" -lt 4 ]]; then sleep "$((attempt * 2))"; fi
+          done
+          echo "Could not merge or schedule merge; review $PR_URL" >&2
+          exit 1
