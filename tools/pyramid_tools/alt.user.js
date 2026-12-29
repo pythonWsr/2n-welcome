@@ -1,11 +1,12 @@
 // ==UserScript==
 // @name         Florr.io 移动端 Alt/K 按钮 (模拟真实按键)
 // @namespace    https://pythonwsr.github.io/2n-welcome/
-// @version      3.1.0
+// @version      3.2.0
 // @description  在 florr.io 显示可拖拽悬浮窗，按钮模拟真实 Alt 键与 K 键
 // @author       pythonWsr
 // @supportURL   https://github.com/pythonWsr/2n-welcome/issues
 // @match        *://florr.io/*
+// @match        *://florr.acombcom.cn/*
 // @grant        none
 // @run-at       document-end
 // @downloadURL  https://pythonwsr.github.io/2n-welcome/tools/pyramid_tools/alt.user.js
